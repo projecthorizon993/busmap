@@ -5,7 +5,7 @@ import type {
 // Register built-in providers (HSL, Vietnam) before any getProvider() call.
 import '@/lib/providers';
 import { getProvider } from '@/lib/provider';
-import { createCache } from '@/lib/cache';
+import { CACHE_NAME, createCache } from '@/lib/cache';
 
 export interface StopTimetableResult {
   departures: StopDeparture[];
@@ -26,7 +26,7 @@ const providerCache = new Map<string, ReturnType<typeof createCache>>();
 const getProviderCache = (): ReturnType<typeof createCache> => {
   const provider = getProvider();
   if (!providerCache.has(provider.id)) {
-    providerCache.set(provider.id, createCache());
+    providerCache.set(provider.id, createCache(provider.cacheKeyPrefix));
   }
   return providerCache.get(provider.id)!;
 };
@@ -142,7 +142,7 @@ export const getCachedRoutePatterns = async (routeIds: string[]): Promise<Map<st
   const patternsByRouteId = new Map<string, RoutePattern[]>();
   await Promise.all(routeIds.map(async (routeId) => {
     const key = `${ROUTE_PATTERNS_CACHE_KEY}:${routeId}`;
-    const cached = cache().readTimedCacheValue(key, 'patterns', normalizeCachedRoutePatterns);
+    const cached = await cache().readPersistentTimedCacheValue(key, 'patterns', normalizeCachedRoutePatterns);
     if (cached) patternsByRouteId.set(routeId, cached.value);
   }));
   return patternsByRouteId;
@@ -150,11 +150,9 @@ export const getCachedRoutePatterns = async (routeIds: string[]): Promise<Map<st
 
 export const setCachedRoutePatterns = async (patternsByRouteId: Map<string, RoutePattern[]>): Promise<void> => {
   if (patternsByRouteId.size === 0) return;
-  const timestamp = Date.now();
   await Promise.all(Array.from(patternsByRouteId, async ([routeId, patterns]) => {
     const key = `${ROUTE_PATTERNS_CACHE_KEY}:${routeId}`;
-    const serialized = JSON.stringify({ patterns, timestamp });
-    if (serialized) await cache().writeCacheStorageItem(key, serialized);
+    await cache().writePersistentTimedCacheValue(key, 'patterns', patterns);
   }));
 };
 
@@ -163,5 +161,5 @@ export const clearStaticApiCache = async (): Promise<void> => {
   c.removeLocalStorageItem(ROUTES_CACHE_KEY);
   c.removeLocalStorageItem(STOPS_CACHE_KEY);
   c.removeLocalStorageItemsByPrefix(`${ROUTE_PATTERNS_CACHE_KEY}:`);
-  await c.deleteCacheStorage('busmap-static-api-cache');
+  await c.deleteCacheStorage(CACHE_NAME);
 };

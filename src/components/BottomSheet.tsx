@@ -122,7 +122,7 @@ export const BottomSheet = ({
   return (
     <motion.div
       ref={containerRef}
-      className="fixed bottom-0 left-0 right-0 bg-white dark:bg-gray-900 rounded-t-2xl shadow-sheet z-40 flex flex-col"
+      className="fixed bottom-0 left-0 right-0 bg-white/85 dark:bg-gray-900/85 backdrop-blur-xl border-t border-white/50 dark:border-gray-700/60 rounded-t-3xl shadow-sheet z-40 flex flex-col"
       style={{
         height,
         paddingBottom: 'var(--safe-area-inset-bottom)',

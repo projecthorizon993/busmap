@@ -49,7 +49,7 @@ const StopCard = memo(({ stop, isSelected, isSubscribed, onCardClick, onSubscrip
 
   return (
     <div
-      className={`bg-gray-50 dark:bg-gray-800 rounded-xl p-2 min-[425px]:p-3 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-all duration-150 ${isSelected ? 'outline-solid outline-2 outline-primary-500' : ''}`}
+      className={`bg-white/60 dark:bg-gray-800/60 backdrop-blur-sm rounded-2xl p-2 min-[425px]:p-3 cursor-pointer hover:bg-white/80 dark:hover:bg-gray-700/80 border border-white/50 dark:border-gray-700/40 transition-all duration-150 shadow-glass ${isSelected ? 'ring-2 ring-emerald-500/60 border-emerald-200 dark:border-emerald-700/60' : ''}`}
       onClick={onCardClick}
     >
       <div className="flex items-center gap-3">
@@ -223,11 +223,13 @@ const NearbyStopsComponent = ({ stops, isLoading, onStopClick }: NearbyStopsProp
     );
   }
 
-  if (subscribedStops.length === 0 && stops.length === 0) {
+  const hasVisibleNearby = showStops && nearbyOnly.length > 0;
+
+  if (subscribedStops.length === 0 && !hasVisibleNearby) {
     return (
       <div className="flex flex-col items-center justify-center py-8 text-center">
-        <div className="w-16 h-16 mb-4 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center">
-          <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div className="w-16 h-16 mb-4 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/60 dark:border-emerald-800/40 flex items-center justify-center">
+          <svg className="w-8 h-8 text-emerald-500 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -237,9 +239,13 @@ const NearbyStopsComponent = ({ stops, isLoading, onStopClick }: NearbyStopsProp
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
           </svg>
         </div>
-        <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-1">No stops</h3>
+        <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-1">
+          {!showStops && stops.length > 0 ? 'Nearby stops hidden' : 'No stops'}
+        </h3>
         <p className="text-sm text-gray-500 dark:text-gray-400 max-w-[220px]">
-          Search for stops to save them, or enable nearby mode to discover stops near you
+          {!showStops && stops.length > 0
+            ? 'Enable "Show stops on map" in Settings or search for stops to save them'
+            : 'Search for stops to save them, or enable nearby mode to discover stops near you'}
         </p>
       </div>
     );

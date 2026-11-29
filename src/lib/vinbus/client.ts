@@ -18,6 +18,7 @@
 import {
   decryptMessage,
   fetchAndDecrypt,
+  unwrapJsonString,
   VinBusApiError,
 } from './decoder';
 
@@ -60,10 +61,13 @@ function buildUrl(base: string, path: string, params: Record<string, string>): s
  */
 function withTimeout(
   timeoutMs: number,
-): { signal: AbortSignal; controller: AbortController } {
+): { signal: AbortSignal; clear: () => void } {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  return { signal: controller.signal, controller: timer as unknown as AbortController };
+  return {
+    signal: controller.signal,
+    clear: () => clearTimeout(timer),
+  };
 }
 
 /**
@@ -93,11 +97,12 @@ export class VinBusHttpClient {
       return existing as Promise<T>;
     }
 
-    const { signal } = withTimeout(this.timeoutMs);
+    const { signal, clear } = withTimeout(this.timeoutMs);
     const promise = (async () => {
       try {
         return (await fetchAndDecrypt(url, this.decryptKey, { signal })) as T;
       } finally {
+        clear();
         inflight.delete(url);
       }
     })();
@@ -115,7 +120,7 @@ export class VinBusHttpClient {
     params?: Record<string, string>,
   ): Promise<T> {
     const url = buildUrl(this.baseUrl, path, params ?? {});
-    const { signal } = withTimeout(this.timeoutMs);
+    const { signal, clear } = withTimeout(this.timeoutMs);
 
     try {
       const response = await fetch(url, {
@@ -141,10 +146,10 @@ export class VinBusHttpClient {
         );
       }
 
-      const hex = await response.text();
+      const hex = unwrapJsonString(await response.text());
       return (await decryptMessage(hex, this.decryptKey)) as T;
     } finally {
-      // AbortController is single-use; no cleanup needed for POST.
+      clear();
     }
   }
 

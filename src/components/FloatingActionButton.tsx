@@ -32,17 +32,18 @@ const FloatingActionButtonComponent = ({
 }: FloatingActionButtonProps) => {
   const baseClasses = `
     ${sizes[size]}
-    rounded-full
+    rounded-2xl
     flex items-center justify-center
     shadow-float
-    transition-colors
+    transition-all duration-200
     active:scale-95
+    backdrop-blur-md
   `;
 
   const variantClasses =
     variant === 'primary'
-      ? 'bg-primary-500 text-white hover:bg-primary-600'
-      : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700';
+      ? 'bg-gradient-to-br from-emerald-500 to-teal-500 text-white hover:from-emerald-400 hover:to-teal-400'
+      : 'bg-white/80 dark:bg-gray-900/80 border border-white/50 dark:border-gray-700/60 text-gray-700 dark:text-gray-200 hover:bg-white/95 dark:hover:bg-gray-800/95';
 
   return (
     <motion.button

@@ -1544,9 +1544,9 @@ const BusMapComponent = ({ patterns, onVehicleClick, nearbyRadius, selectedVehic
       </Source>
 
       {/* ETA-estimated bus markers (VinBus: no live GPS, position estimated from ETA/distance) */}
-      {estimatedBuses?.map((est) => (
+      {estimatedBuses?.map((est, idx) => (
         <BusETAEstimateComponent
-          key={est.busId}
+          key={`${est.routeNo}-${est.busId || idx}-${est.stopLat}-${est.stopLng}`}
           estimate={est}
         />
       ))}

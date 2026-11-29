@@ -6,6 +6,7 @@ import {
   fetchRoutePatterns,
   fetchStopTimetable,
   fetchVehicleTrip,
+  getCachedRoutePatterns,
   getCachedRoutes,
   getCachedRoutesSnapshot,
   getCachedStops,
@@ -71,10 +72,17 @@ export const useRoutePatterns = (routeIds: string[]) => {
   return useQuery<Map<string, RoutePattern[]>, Error>({
     queryKey: ['routePatterns', routeIds],
     queryFn: async () => {
-      const patterns = await fetchRoutePatterns(routeIds);
-      // Persist fetched patterns to the cache so they survive reloads.
-      await setCachedRoutePatterns(patterns);
-      return patterns;
+      const cached = await getCachedRoutePatterns(routeIds);
+      const missingIds = routeIds.filter((id) => !cached.has(id));
+      if (missingIds.length === 0) return cached;
+
+      const fetched = await fetchRoutePatterns(missingIds);
+      await setCachedRoutePatterns(fetched);
+      const combined = new Map(cached);
+      for (const [id, patterns] of fetched) {
+        combined.set(id, patterns);
+      }
+      return combined;
     },
     staleTime: STATIC_API_CACHE_TTL,
     gcTime: STATIC_API_CACHE_TTL,

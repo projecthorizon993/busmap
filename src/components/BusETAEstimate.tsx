@@ -31,7 +31,7 @@ export const BusETAEstimate: React.FC<BusETAEstimateProps> = ({
       anchor="bottom"
     >
       <div
-        className="w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 p-2"
+        className="w-44 bg-white/88 dark:bg-gray-900/88 backdrop-blur-md rounded-2xl shadow-float border border-white/60 dark:border-gray-700/60 p-2.5 transition-all duration-300"
       >
         {/* Route badge */}
         <div
@@ -55,12 +55,11 @@ export const BusETAEstimate: React.FC<BusETAEstimateProps> = ({
             <span>ETA</span>
             <span>{etaText}</span>
           </div>
-          <div className="w-full h-1.5 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+          <div className="w-full h-1.5 bg-gray-200/80 dark:bg-gray-700/80 rounded-full overflow-hidden">
             <div
-              className="h-full transition-all duration-500 ease-out"
+              className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500 ease-out"
               style={{
                 width: `${Math.min(100, Math.max(0, progress))}%`,
-                backgroundColor: '#3b82f6',
               }}
             />
           </div>

@@ -18,11 +18,12 @@
 const IV_LENGTH = 16;
 
 function hexToUint8Array(hex: string): Uint8Array {
-  if (hex.length % 2 !== 0) throw new Error('Invalid hex string');
-  if (!/^[0-9a-fA-F]+$/.test(hex)) throw new Error('Invalid hex string');
-  const bytes = new Uint8Array(hex.length / 2);
+  const cleaned = hex.trim();
+  if (cleaned.length % 2 !== 0) throw new Error('Invalid hex string');
+  if (!/^[0-9a-fA-F]+$/.test(cleaned)) throw new Error('Invalid hex string');
+  const bytes = new Uint8Array(cleaned.length / 2);
   for (let i = 0; i < bytes.length; i++) {
-    bytes[i] = parseInt(hex.substr(i * 2, 2), 16);
+    bytes[i] = parseInt(cleaned.substr(i * 2, 2), 16);
   }
   return bytes;
 }
@@ -105,11 +106,12 @@ export async function fetchAndDecrypt(
  * unwrap it to the inner string. Otherwise return the input unchanged.
  * The VinBus API wraps hex ciphertext in JSON string quotes.
  */
-function unwrapJsonString(text: string): string {
+export function unwrapJsonString(text: string): string {
   const trimmed = text.trim();
   if (trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"')) {
     try {
-      return JSON.parse(trimmed);
+      const parsed = JSON.parse(trimmed);
+      if (typeof parsed === 'string') return parsed;
     } catch {
       // If JSON.parse fails, return as-is
     }

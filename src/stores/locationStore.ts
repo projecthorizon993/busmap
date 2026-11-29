@@ -70,10 +70,13 @@ const offsetLatForPadding = (latitude: number, zoom: number, topPadding: number,
   return latitude - (pixelOffset * metersPerPixel) / METERS_PER_DEGREE_LAT;
 };
 
-// Default viewport restored from last user location, or Helsinki as fallback
+// Default viewport restored from last user location, or provider-appropriate city center (Hanoi for Vietnam, Helsinki for HSL)
+const isHslProvider = import.meta.env?.VITE_TRANSIT_PROVIDER === 'hsl';
+const FALLBACK_LAT = isHslProvider ? 60.17 : 21.0285;
+const FALLBACK_LNG = isHslProvider ? 24.94 : 105.8542;
 const lastLocation = loadLastLocation();
-const defaultLat = lastLocation?.latitude ?? 60.17;
-const defaultLng = lastLocation?.longitude ?? 24.94;
+const defaultLat = lastLocation?.latitude ?? FALLBACK_LAT;
+const defaultLng = lastLocation?.longitude ?? FALLBACK_LNG;
 const defaultZoom = radiusToZoom(useSettingsStore.getState().locationRadius, defaultLat, SHEET_DEFAULT_HEIGHT);
 const DEFAULT_VIEWPORT: MapViewport = {
   latitude: offsetLatForPadding(defaultLat, defaultZoom, TOP_BAR_HEIGHT, SHEET_DEFAULT_HEIGHT),

@@ -2,7 +2,7 @@ import type { CachedValue } from './api';
 
 const LOCAL_STORAGE_CACHE_SIZE_LIMIT = 2_500_000;
 
-const CACHE_NAME = 'busmap-static-api-cache-v1';
+export const CACHE_NAME = 'busmap-static-api-cache-v1';
 
 const getLocalStorageItem = (key: string): string | null => {
   try {
@@ -154,21 +154,23 @@ const isRecord = (value: unknown): value is Record<string, unknown> => (
   typeof value === 'object' && value !== null && !Array.isArray(value)
 );
 
-export const createCache = () => {
+export const createCache = (keyPrefix = '') => {
   const TTL = 24 * 60 * 60 * 1000;
+  const prefixKey = (key: string): string => (keyPrefix ? `${keyPrefix}${key}` : key);
 
   const readTimedCacheValue = <T>(
     key: string,
     field: string,
     normalizeValue: (value: unknown) => T | null
   ): CachedValue<T> | null => {
-    const cached = getLocalStorageItem(key);
+    const prefixedKey = prefixKey(key);
+    const cached = getLocalStorageItem(prefixedKey);
     if (!cached) return null;
 
     const parsed = parseJson(cached);
     const cacheValue = normalizeTimedCachePayload(parsed, field, normalizeValue, TTL);
     if (!cacheValue) {
-      removeLocalStorageItem(key);
+      removeLocalStorageItem(prefixedKey);
       return null;
     }
 
@@ -180,12 +182,13 @@ export const createCache = () => {
     field: string,
     normalizeValue: (value: unknown) => T | null
   ): Promise<CachedValue<T> | null> => {
-    const cachedPayload = await readCacheStorageItem(key);
+    const prefixedKey = prefixKey(key);
+    const cachedPayload = await readCacheStorageItem(prefixedKey);
     const cachedValue = normalizeTimedCachePayload(cachedPayload, field, normalizeValue, TTL);
     if (cachedValue) return cachedValue;
 
     if (cachedPayload !== null) {
-      await removeCacheStorageItem(key);
+      await removeCacheStorageItem(prefixedKey);
     }
 
     const localValue = readTimedCacheValue(key, field, normalizeValue);
@@ -193,27 +196,28 @@ export const createCache = () => {
 
     const serialized = stringifyJson({ [field]: localValue.value, timestamp: localValue.timestamp });
     if (serialized) {
-      await writeCacheStorageItem(key, serialized);
+      await writeCacheStorageItem(prefixedKey, serialized);
     }
 
     return localValue;
   };
 
   const writePersistentTimedCacheValue = async (key: string, field: string, value: unknown): Promise<void> => {
+    const prefixedKey = prefixKey(key);
     const serialized = stringifyJson({ [field]: value, timestamp: Date.now() });
     if (!serialized) return;
 
-    writeLocalStorageSerialized(key, serialized);
-    await writeCacheStorageItem(key, serialized);
+    writeLocalStorageSerialized(prefixedKey, serialized);
+    await writeCacheStorageItem(prefixedKey, serialized);
   };
 
   return {
     readTimedCacheValue,
     readPersistentTimedCacheValue,
     writePersistentTimedCacheValue,
-    writeCacheStorageItem,
-    removeLocalStorageItem,
-    removeLocalStorageItemsByPrefix,
+    writeCacheStorageItem: (key: string, serialized: string) => writeCacheStorageItem(prefixKey(key), serialized),
+    removeLocalStorageItem: (key: string) => removeLocalStorageItem(prefixKey(key)),
+    removeLocalStorageItemsByPrefix: (prefix: string) => removeLocalStorageItemsByPrefix(prefixKey(prefix)),
     deleteCacheStorage,
   };
 };

@@ -15,7 +15,7 @@ export const EtaNotification: React.FC<EtaNotificationProps> = ({
     : `${seconds}s`;
 
   return (
-    <div className="fixed top-4 left-4 right-4 z-50 flex items-start gap-3 rounded-xl bg-amber-50 dark:bg-amber-900/90 border border-amber-200 dark:border-amber-700 p-3 shadow-lg animate-in fade-in slide-in-from-top-2 duration-300">
+    <div className="fixed top-16 left-4 right-4 z-50 flex items-start gap-3 rounded-2xl bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border border-white/50 dark:border-gray-700/60 p-3.5 shadow-float">
       <div className="flex-shrink-0 w-8 h-8 rounded-full bg-amber-100 dark:bg-amber-800 flex items-center justify-center text-amber-700 dark:text-amber-200 font-bold text-xs">
         🚌
       </div>

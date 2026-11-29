@@ -25,7 +25,7 @@ import {
   requestUserLocation,
   watchUserLocation,
 } from '@/stores';
-import { findMatchingVehicle, haversineDistance, mqttService, resolveRouteColor, useRoutePatterns, useStops } from '@/lib';
+import { findMatchingVehicle, haversineDistance, mqttService, resolveRouteColor, useNow, useRoutePatterns, useStops } from '@/lib';
 import { ROUTE_PATTERNS_CACHE_KEY } from '@/lib/api';
 import { EtaNotification } from '@/components/EtaNotification';
 import { useEtaProximityMonitor } from '@/components/useEtaProximityMonitor';
@@ -117,8 +117,8 @@ const WaitTimeDisplay: React.FC<WaitTimeDisplayProps> = ({
     : `${seconds}"`;
 
   return (
-    <div className="fixed bottom-24 left-4 right-4 z-40 flex items-center gap-2 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 px-3 py-2 shadow-lg">
-      <div className="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-900 flex items-center justify-center text-blue-700 dark:text-blue-300 font-bold text-xs">
+    <div className="fixed bottom-24 left-4 right-4 z-40 flex items-center gap-3 rounded-2xl bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl border border-white/50 dark:border-gray-700/60 px-3.5 py-2.5 shadow-float">
+      <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-100 to-teal-100 dark:from-emerald-900/60 dark:to-teal-900/60 flex items-center justify-center text-emerald-700 dark:text-emerald-300 font-bold text-sm">
         🚌
       </div>
       <div className="flex-1 min-w-0">
@@ -129,10 +129,10 @@ const WaitTimeDisplay: React.FC<WaitTimeDisplayProps> = ({
           Arriving in {etaText}
         </div>
       </div>
-      <div className="w-24 h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+      <div className="w-24 h-2 bg-gray-200/80 dark:bg-gray-700/80 rounded-full overflow-hidden">
         <div
-          className="h-full bg-blue-500 transition-all duration-1000"
-          style={{ width: '100%' }}
+          className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-1000"
+          style={{ width: `${Math.min(100, Math.max(2, (1 - etaSeconds / 600) * 100))}%` }}
         />
       </div>
     </div>
@@ -455,10 +455,7 @@ const App = () => {
   }, [allStops, stableCoords]);
 
   const nearbyStopsWithinRadius = useMemo<StopWithDistance[]>(() => {
-    if (!stableCoords) {
-      // Show all stops when location is unavailable (e.g. Vietnam provider).
-      return stopsForSearch.map((stop) => ({ ...stop, distance: 0 })) as StopWithDistance[];
-    }
+    if (!stableCoords) return [];
     return stopsForSearch
       .filter(hasStopDistance)
       .filter((stop) => stop.distance <= nearbyRadius);
@@ -595,41 +592,44 @@ const App = () => {
   }>>([]);
   const provider = getProvider();
 
+  const nowMinute = useNow(60_000);
   const rushHour = useMemo(() => {
-    const hour = Number(new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh', hour: 'numeric', hour12: false }));
+    if (provider.id !== 'vietnam') return false;
+    const hour = Number(new Date(nowMinute).toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh', hour: 'numeric', hour12: false }));
     return (hour >= 6 && hour < 8) || (hour >= 16 && hour < 19);
-  }, []);
+  }, [provider.id, nowMinute]);
 
   // Clear stale route-pattern entries from localStorage on load so they don't
   // shadow fresh cache-storage entries (e.g. a retired route's empty cache).
   useEffect(() => {
     try {
       const prefix = `${ROUTE_PATTERNS_CACHE_KEY}:`;
+      const providerPrefix = `${provider.cacheKeyPrefix}${ROUTE_PATTERNS_CACHE_KEY}:`;
       const toRemove: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
-        if (key?.startsWith(prefix)) toRemove.push(key);
+        if (key?.startsWith(prefix) || key?.startsWith(providerPrefix)) toRemove.push(key);
       }
       toRemove.forEach((key) => localStorage.removeItem(key));
     } catch {
       // Ignore storage errors
     }
-  }, []);
+  }, [provider.cacheKeyPrefix]);
 
   useEffect(() => {
     // Only import stations when the vietnam (VinBus) provider is active
     // and a proxy base URL is configured (direct browser->VinBus is blocked by CORS).
     if (provider.id !== 'vietnam' || !vinbusCoords || !VIETNAM_PROXY_BASE) return;
 
+    let cancelled = false;
     const fetchStations = async () => {
       try {
-        // Default to Hanoi region; detectedRegion overrides if available
-        const regionCode = 'hn';
+        const regionCode = (detectedRegion || (import.meta.env.VITE_VINBUS_DEFAULT_REGION ?? 'hn')) as RegionCode;
         const stations = await stationService.getNearbyStations(
           vinbusCoords.lat, vinbusCoords.lng, 1500,
-          regionCode as RegionCode,
+          regionCode,
         );
-        console.log('[VinBus] Fetched stations:', stations.length, 'for region:', regionCode);
+        if (cancelled) return;
         setVinbusStations(stations.map((s) => ({
           gtfsId: String(s.stationId),
           name: s.stationName,
@@ -640,16 +640,13 @@ const App = () => {
           code: String(s.stationId),
         })));
       } catch (err) {
-        console.error('VinBus station import failed:', err);
+        if (!cancelled) console.error('VinBus station import failed:', err);
       }
     };
 
     void fetchStations();
+    return () => { cancelled = true; };
   }, [provider.id, vinbusCoords, stationService, detectedRegion, VIETNAM_PROXY_BASE]);
-
-  if (provider.id === 'vietnam' && vinbusCoords && vinbusStations.length === 0 && VIETNAM_PROXY_BASE) {
-    console.log('[VinBus] No stations fetched yet - checking API...');
-  }
 
   // Estimated buses on map: poll estimate_bus_to_station for each nearby station
   const [estimatedBuses, setEstimatedBuses] = useState<BusETAEstimate[]>([]);
@@ -665,38 +662,42 @@ const App = () => {
       return;
     }
 
-    const regionCode = (import.meta.env.VITE_VINBUS_DEFAULT_REGION ?? 'hn') as RegionCode;
+    let cancelled = false;
+    const regionCode = (detectedRegion || (import.meta.env.VITE_VINBUS_DEFAULT_REGION ?? 'hn')) as RegionCode;
 
     const fetchEstimates = async () => {
-      const allEstimates: BusETAEstimate[] = [];
-      for (const station of vinbusStations) {
-        try {
+      const targetStations = vinbusStations.slice(0, 15);
+      const results = await Promise.allSettled(
+        targetStations.map(async (station) => {
           const raw = await stationService.getEstimatedArrivals(
             station.gtfsId, regionCode, 1, 0,
           );
-          if (!Array.isArray(raw)) continue;
-            const estimates = parseBusETAList(
+          if (!Array.isArray(raw)) return [];
+          return parseBusETAList(
             raw,
             [], // No route geometry available from estimate_bus_to_station alone; position will be at stop
             station.lat, station.lon, station.name,
           );
-          allEstimates.push(...estimates);
-      } catch {
-        // Skip individual station failures
-        console.log('[VinBus] ETA failed for station', station.gtfsId);
+        }),
+      );
+      if (cancelled) return;
+      const allEstimates: BusETAEstimate[] = [];
+      for (const res of results) {
+        if (res.status === 'fulfilled') {
+          allEstimates.push(...res.value);
+        }
       }
-      }
-      console.log('[VinBus] ETA poll: found', allEstimates.length, 'buses across', vinbusStations.length, 'stations');
       setEstimatedBuses(allEstimates);
     };
 
-    fetchEstimates();
+    void fetchEstimates();
     etaPollRef.current = setInterval(fetchEstimates, 10_000);
     return () => {
+      cancelled = true;
       if (etaPollRef.current) clearInterval(etaPollRef.current);
       etaPollRef.current = null;
     };
-  }, [provider.id, vinbusCoords, vinbusStations, stationService]);
+  }, [provider.id, vinbusCoords, vinbusStations, stationService, detectedRegion]);
 
   // Compute nearest approaching bus for persistent wait-time display
   const nearestEstimatedBus = useMemo(() => {
@@ -1266,8 +1267,10 @@ const App = () => {
   return (
     <div className="h-full w-full relative bg-gray-100 dark:bg-gray-950">
       {rushHour && (
-        <div className="fixed top-0 left-0 right-0 z-50 bg-amber-100 dark:bg-amber-900/90 border-b border-amber-200 dark:border-amber-700 px-3 py-1.5 text-center text-xs text-amber-800 dark:text-amber-100">
-          Rush hour (6–8 AM, 4–7 PM): live vehicle ETA may be unpredictable.
+        <div className="fixed top-14 left-4 right-4 z-40 pointer-events-none">
+          <div className="mx-auto max-w-md rounded-xl bg-amber-100/85 dark:bg-amber-900/85 backdrop-blur-md border border-amber-200/80 dark:border-amber-700/70 px-3 py-1.5 text-center text-xs text-amber-800 dark:text-amber-100 shadow-sm">
+            Rush hour (6–8 AM, 4–7 PM): live vehicle ETA may be unpredictable.
+          </div>
         </div>
       )}
       {/* ETA proximity notification (bus arriving within ~100s of a nearby stop) */}

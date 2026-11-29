@@ -445,7 +445,7 @@ const StatusBarComponent = ({ onActivateRoute, onToggleRouteSubscription, stops,
       transition={{ delay: 0.2 }}
     >
       <div className="mx-4 mt-2 pointer-events-auto" ref={containerRef}>
-        <div className="bg-white/90 dark:bg-gray-900/90 backdrop-blur-xs rounded-xl shadow-float px-4 py-2">
+        <div className="bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl border border-white/50 dark:border-gray-700/40 rounded-2xl shadow-float px-4 py-2.5">
           <div className="flex items-center justify-between">
             {/* Connection status / Search */}
             {isSearching ? (

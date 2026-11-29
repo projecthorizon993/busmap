@@ -21,10 +21,18 @@ const ROUTE_ID_PREFIX = getEnv('VITE_VIETNAM_ROUTE_ID_PREFIX', 'TB:');
 const REGION_CODE = getEnv('VITE_VINBUS_DEFAULT_REGION', 'hn');
 const IV_LENGTH = 16; // AES-CBC IV is 16 bytes
 
+const getActiveRegionCode = (): string => {
+  try {
+    const stored = localStorage.getItem('busmap-last-region');
+    if (stored && typeof stored === 'string') return stored;
+  } catch { /* ignore */ }
+  return REGION_CODE;
+};
+
 // Helper: Convert hex string to Uint8Array (browser-compatible, no Node Buffer).
 function hexToUint8Array(hex: string): Uint8Array {
   // VinBus API returns JSON-quoted hex strings (e.g. "a3554f79...")
-  const cleaned = hex.replace(/^"(.*)"$/, '$1');
+  const cleaned = hex.trim().replace(/^"(.*)"$/, '$1').trim();
   if (cleaned.length % 2 !== 0) throw new Error('Invalid hex string');
   if (!/^[0-9a-fA-F]+$/.test(cleaned)) throw new Error('Invalid hex string');
   const bytes = new Uint8Array(cleaned.length / 2);
@@ -132,13 +140,11 @@ const getDt = (payload: unknown): unknown => {
 
 
 // 24h TTL cache for static route detail payloads (routes, geometry, stations).
-const fleetCache = createCache();
+const fleetCache = createCache('busmap-vietnam-');
 
 const FLEET_DETAIL_CACHE_KEY = (routeId: string) => `routedetail:${routeId}`;
 
 const fetchRouteDetailRaw = async (routeId: string): Promise<Record<string, unknown> | null> => {
-  if (!PROXY_BASE) return null;
-
   const key = FLEET_DETAIL_CACHE_KEY(routeId);
   const cached = fleetCache.readTimedCacheValue(key, 'dt', (v): Record<string, unknown> | null => (
     isRecord(v) ? v : null
@@ -150,7 +156,8 @@ const fetchRouteDetailRaw = async (routeId: string): Promise<Record<string, unkn
     : routeId;
 
   try {
-    const payload = await getJson(`${ROUTE_DETAIL_URL}?routeId=${encodeURIComponent(numericId)}&regionCode=${encodeURIComponent(REGION_CODE)}`);
+    const regionCode = getActiveRegionCode();
+    const payload = await getJson(`${ROUTE_DETAIL_URL}?routeId=${encodeURIComponent(numericId)}&regionCode=${encodeURIComponent(regionCode)}`);
 
     const dt = getDt(payload);
     const d = (dt && isRecord(dt))
@@ -199,28 +206,26 @@ export const vietnamProvider: TransitProvider = {
   normalizeMode: (): TransportMode => 'bus',
   fetchAllRoutes: async (): Promise<Route[]> => {
     try {
-      console.log('[Vietnam] fetchAllRoutes: loading worker routes');
-      const res = await fetch(`${PROXY_BASE}/api/routes`);
+      const regionCode = getActiveRegionCode();
+      const res = await fetch(`${PROXY_BASE}/api/routes?regionCode=${encodeURIComponent(regionCode)}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const routes = (await res.json()) as Route[];
-      console.log('[Vietnam] Route list loaded', routes.length, 'routes');
       return routes.sort((a: Route, b: Route) => a.shortName.localeCompare(b.shortName));
     } catch (err) {
-      console.log('[Vietnam] Route list fetch failed:', err);
+      console.error('[Vietnam] Route list fetch failed:', err);
       return [];
     }
   },
 
   fetchAllStops: async (): Promise<Stop[]> => {
     try {
-      console.log('[Vietnam] fetchAllStops: loading worker stops');
-      const res = await fetch(`${PROXY_BASE}/api/stops`);
+      const regionCode = getActiveRegionCode();
+      const res = await fetch(`${PROXY_BASE}/api/stops?regionCode=${encodeURIComponent(regionCode)}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const stops = (await res.json()) as Stop[];
-      console.log('[Vietnam] Stops loaded', stops.length, 'stops');
       return stops;
     } catch (err) {
-      console.log('[Vietnam] Stops fetch failed:', err);
+      console.error('[Vietnam] Stops fetch failed:', err);
       return [];
     }
   },
@@ -285,45 +290,42 @@ export const vietnamProvider: TransitProvider = {
   },
 
   fetchStopTimetable: async (stopId: string): Promise<StopTimetableResult> => {
-    try {
-      const payload = await getJson(`${PROXY_BASE}/api/eta?regionCode=${encodeURIComponent(REGION_CODE)}&stationId=${encodeURIComponent(stopId)}&group=1&isInternalStation=0`);
-      const routes = Array.isArray(payload) ? payload : [];
-      const nowSec = Math.floor(Date.now() / 1000);
-      const midnight = nowSec - (nowSec % 86400);
-      const departures: StopDeparture[] = [];
-      for (const routeItem of routes) {
-        if (typeof routeItem !== 'object' || routeItem === null) continue;
-        const ri = routeItem as Record<string, unknown>;
-        const routeId = ri.routeId ?? ri.id;
-        const routeNo = String(ri.routeNo ?? '');
-        const routeName = String(ri.routeName ?? routeNo);
-        const buses = Array.isArray(ri.list) ? ri.list : [];
-        for (const bus of buses) {
-          if (typeof bus !== 'object' || bus === null) continue;
-          const b = bus as Record<string, unknown>;
-          const eta = Number(b.time ?? NaN);
-          if (!Number.isFinite(eta) || eta < 0) continue;
-          departures.push({
-            scheduledDeparture: (nowSec - midnight) + eta,
-            realtimeDeparture: (nowSec - midnight) + eta,
-            departureDelay: 0,
-            realtime: true,
-            realtimeState: 'UPDATED',
-            headsign: routeName,
-            serviceDay: midnight,
-            routeGtfsId: `${ROUTE_ID_PREFIX}${routeId}`,
-            routeShortName: routeNo,
-            routeLongName: routeName,
-            routeMode: 'bus',
-            directionId: Number(b.direction ?? 0),
-            tripStartTime: '',
-          });
-        }
+    const regionCode = getActiveRegionCode();
+    const payload = await getJson(`${PROXY_BASE}/api/eta?regionCode=${encodeURIComponent(regionCode)}&stationId=${encodeURIComponent(stopId)}&group=1&isInternalStation=0`);
+    const routes = Array.isArray(payload) ? payload : [];
+    const nowSec = Math.floor(Date.now() / 1000);
+    const midnight = nowSec - (nowSec % 86400);
+    const departures: StopDeparture[] = [];
+    for (const routeItem of routes) {
+      if (typeof routeItem !== 'object' || routeItem === null) continue;
+      const ri = routeItem as Record<string, unknown>;
+      const routeId = ri.routeId ?? ri.id;
+      const routeNo = String(ri.routeNo ?? '');
+      const routeName = String(ri.routeName ?? routeNo);
+      const buses = Array.isArray(ri.list) ? ri.list : [];
+      for (const bus of buses) {
+        if (typeof bus !== 'object' || bus === null) continue;
+        const b = bus as Record<string, unknown>;
+        const eta = Number(b.time ?? NaN);
+        if (!Number.isFinite(eta) || eta < 0) continue;
+        departures.push({
+          scheduledDeparture: (nowSec - midnight) + eta,
+          realtimeDeparture: (nowSec - midnight) + eta,
+          departureDelay: 0,
+          realtime: true,
+          realtimeState: 'UPDATED',
+          headsign: routeName,
+          serviceDay: midnight,
+          routeGtfsId: `${ROUTE_ID_PREFIX}${routeId}`,
+          routeShortName: routeNo,
+          routeLongName: routeName,
+          routeMode: 'bus',
+          directionId: Number(b.direction ?? 0),
+          tripStartTime: '',
+        });
       }
-      return { departures, directions: {} };
-    } catch {
-      return { departures: [], directions: {} };
     }
+    return { departures, directions: {} };
   },
 
   fetchVehicleTrip: async (

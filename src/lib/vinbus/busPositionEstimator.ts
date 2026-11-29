@@ -100,14 +100,22 @@ export function parseBusETAList(
 
       let estimatedLat = targetStopLat;
       let estimatedLng = targetStopLng;
-      let progressPercent = 0;
+      // Compute progress toward stop on a 30-minute (1800s) horizon when ETA is known
+      const progressPercent = etaSeconds < 0
+        ? 0
+        : etaSeconds === 0
+          ? 100
+          : Math.max(5, Math.min(98, Math.round(100 - (etaSeconds / 1800) * 100)));
 
       if (routeGeometry && Array.isArray(routeGeometry) && routeGeometry.length > 0) {
-        const firstPoint = routeGeometry[0] as Record<string, unknown>;
-        if (firstPoint) {
-          estimatedLat = Number(firstPoint.lat ?? targetStopLat);
-          estimatedLng = Number(firstPoint.lon ?? targetStopLng);
-          progressPercent = 0;
+        const idx = Math.min(
+          routeGeometry.length - 1,
+          Math.max(0, Math.floor((progressPercent / 100) * (routeGeometry.length - 1))),
+        );
+        const point = routeGeometry[idx] as Record<string, unknown>;
+        if (point) {
+          estimatedLat = Number(point.lat ?? targetStopLat);
+          estimatedLng = Number(point.lon ?? targetStopLng);
         }
       }
 
