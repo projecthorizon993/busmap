@@ -8,7 +8,7 @@ import { StarToggleButton } from './StarToggleButton';
 import { KM_IN_METERS } from '@/constants';
 
 interface NearbyStopsProps {
-  stops: Array<Stop & { distance: number }>;
+  stops: Array<Stop & { distance?: number }>;
   isLoading: boolean;
   onStopClick: (stop: Stop) => void;
 }
@@ -224,8 +224,9 @@ const NearbyStopsComponent = ({ stops, isLoading, onStopClick }: NearbyStopsProp
   }
 
   const hasVisibleNearby = showStops && nearbyOnly.length > 0;
+  const isAllStopsMode = !userLocation && !lastKnownLocation;
 
-  if (subscribedStops.length === 0 && !hasVisibleNearby) {
+  if (subscribedStops.length === 0 && !hasVisibleNearby && !isAllStopsMode) {
     return (
       <div className="flex flex-col items-center justify-center py-8 text-center">
         <div className="w-16 h-16 mb-4 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/60 dark:border-emerald-800/40 flex items-center justify-center">
@@ -246,6 +247,28 @@ const NearbyStopsComponent = ({ stops, isLoading, onStopClick }: NearbyStopsProp
           {!showStops && stops.length > 0
             ? 'Enable "Show stops on map" in Settings or search for stops to save them'
             : 'Search for stops to save them, or enable nearby mode to discover stops near you'}
+        </p>
+      </div>
+    );
+  }
+
+  if (subscribedStops.length === 0 && isAllStopsMode && stops.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center py-8 text-center">
+        <div className="w-16 h-16 mb-4 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/60 dark:border-emerald-800/40 flex items-center justify-center">
+          <svg className="w-8 h-8 text-emerald-500 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={1.5}
+              d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
+            />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </div>
+        <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-1">No stops available</h3>
+        <p className="text-sm text-gray-500 dark:text-gray-400 max-w-[220px]">
+          Unable to load stops data. Please try again later.
         </p>
       </div>
     );

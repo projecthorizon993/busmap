@@ -454,7 +454,7 @@ const App = () => {
       .sort(compareStopsByDistanceThenName);
   }, [allStops, stableCoords]);
 
-  const nearbyStopsWithinRadius = useMemo<StopWithDistance[]>(() => {
+  const nearbyStopsWithinRadius = useMemo<StopWithOptionalDistance[]>(() => {
     if (!stableCoords) return [];
     return stopsForSearch
       .filter(hasStopDistance)
@@ -1065,6 +1065,7 @@ const App = () => {
     const map = new Map<string, number>();
     if (!showNearbyRoutes || !nearbyStopsWithinRadius) return map;
     for (const stop of nearbyStopsWithinRadius) {
+      if (stop.distance === undefined) continue;
       for (const route of stop.routes) {
         const existing = map.get(route.gtfsId);
         if (existing === undefined || stop.distance < existing) {
@@ -1637,7 +1638,7 @@ const App = () => {
             />
           ) : (
             <NearbyStops
-              stops={nearbyStopsWithinRadius}
+              stops={stableCoords ? nearbyStopsWithinRadius : stopsForSearch}
               isLoading={stopsLoading}
               onStopClick={handleStopClick}
             />

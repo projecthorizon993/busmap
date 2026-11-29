@@ -145,7 +145,7 @@ interface BusMapProps {
   activatedRoute?: Route | null;
   onRouteSelect?: (routeId: string | null) => void;
   bottomPadding?: number; // in pixels, for bottom sheet
-  nearbyStops?: Array<Stop & { distance: number }>;
+  nearbyStops?: Array<Stop & { distance?: number }>;
   onStopClick?: (stop: Stop) => void;
   onStopDeselect?: () => void;
   onRouteActivate?: (route: Route) => void;

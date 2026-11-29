@@ -3,7 +3,7 @@ import { TRANSPORT_COLORS } from '@/types';
 import { useNow, useStopTimetable } from '@/lib';
 import { useSubscriptionStore } from '@/stores';
 
-type NearbyStop = Stop & { distance: number };
+type NearbyStop = Stop & { distance?: number };
 
 function StopPreview({ stop, now, onSelect }: { stop: NearbyStop; now: number; onSelect: (stop: Stop) => void }) {
   const { data, isLoading, isError, fetchStatus, dataUpdatedAt } = useStopTimetable(stop.gtfsId);
@@ -19,7 +19,7 @@ function StopPreview({ stop, now, onSelect }: { stop: NearbyStop; now: number; o
       className="w-full rounded-xl border border-gray-100 p-3 text-left hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-primary-500">
       <div className="flex items-baseline justify-between gap-2">
         <span className="min-w-0 truncate text-sm font-semibold text-gray-900 dark:text-white">{stop.name} <span className="font-normal text-xs text-gray-500">{stop.code}</span></span>
-        <span className="shrink-0 text-xs text-gray-500 dark:text-gray-400">{Math.round(stop.distance)} m</span>
+        <span className="shrink-0 text-xs text-gray-500 dark:text-gray-400">{stop.distance !== undefined ? Math.round(stop.distance) + ' m' : '—'}</span>
       </div>
       <div className="mt-2 space-y-1.5 text-sm">
         {departures.map((departure, index) => (
