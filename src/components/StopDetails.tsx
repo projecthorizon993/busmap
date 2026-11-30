@@ -178,6 +178,33 @@ const StopDetailsComponent = ({ stop, onBack, onDepartureClick, onReCenter, onRo
     });
   }, [departures, now]);
 
+  // Group departures by route and direction for inbound/outbound display
+  const departuresByRouteAndDirection = useMemo(() => {
+    const grouped = new Map<string, Map<number, typeof sortedDepartures>>();
+    for (const dep of sortedDepartures) {
+      const routeKey = dep.routeGtfsId;
+      const dirKey = dep.directionId ?? 0;
+      if (!grouped.has(routeKey)) grouped.set(routeKey, new Map());
+      const dirMap = grouped.get(routeKey)!;
+      if (!dirMap.has(dirKey)) dirMap.set(dirKey, []);
+      dirMap.get(dirKey)!.push(dep);
+    }
+    return grouped;
+  }, [sortedDepartures]);
+
+  // Get direction labels from route patterns or headsigns
+  const routeDirectionLabels = useMemo(() => {
+    const labels = new Map<string, { 0: string; 1: string }>();
+    for (const [routeGtfsId, dirMap] of departuresByRouteAndDirection) {
+      const dir0 = dirMap.get(0);
+      const dir1 = dirMap.get(1);
+      const label0 = dir0?.[0]?.headsign || dir0?.[0]?.routeLongName || 'Direction 0';
+      const label1 = dir1?.[0]?.headsign || dir1?.[0]?.routeLongName || 'Direction 1';
+      labels.set(routeGtfsId, { 0: label0, 1: label1 });
+    }
+    return labels;
+  }, [departuresByRouteAndDirection]);
+
   const countdowns = useMemo(() => computeAllDepartureCountdowns(
     sortedDepartures, vehiclesMap, stop.lat, stop.lon,
   ), [sortedDepartures, vehiclesMap, stop.lat, stop.lon]);
@@ -230,19 +257,53 @@ const StopDetailsComponent = ({ stop, onBack, onDepartureClick, onReCenter, onRo
           </p>
         </div>
       ) : (
-        <div className="space-y-2 px-0.5">
-          {sortedDepartures.map((dep, i) => {
-            const countdown = countdowns.get(i) ?? { vehicle: null, etaMinutes: null, distanceMeters: null, isPredicted: false };
+        <div className="space-y-3 px-0.5">
+          {Array.from(departuresByRouteAndDirection.entries()).map(([routeGtfsId, dirMap]) => {
+            const directionLabels = routeDirectionLabels.get(routeGtfsId) ?? { 0: 'Direction 0', 1: 'Direction 1' };
+            const firstDep = dirMap.values().next().value?.[0];
+            const routeColor = firstDep ? TRANSPORT_COLORS[firstDep.routeMode] ?? TRANSPORT_COLORS.bus : TRANSPORT_COLORS.bus;
+            const routeShortName = firstDep?.routeShortName ?? '';
+            const routeLongName = firstDep?.routeLongName ?? '';
+
             return (
-              <DepartureCard
-                key={`${dep.routeGtfsId}-${dep.serviceDay}-${dep.scheduledDeparture}-${i}`}
-                departure={dep}
-                onClick={() => onDepartureClick(dep)}
-                vehicleOnMap={countdown.vehicle !== null}
-                countdown={countdown}
-                now={now}
-                updatesUnavailable={updatesUnavailable}
-              />
+              <div key={routeGtfsId} className="space-y-2">
+                {/* Route header */}
+                <div className="flex items-center gap-2 px-1">
+                  <span className="inline-flex items-center gap-0.5 px-2 py-1 rounded-sm text-xs font-semibold border"
+                    style={{ color: routeColor, borderColor: routeColor }}>
+                    {routeShortName}
+                  </span>
+                  <span className="text-xs text-gray-500 dark:text-gray-400 truncate">{routeLongName}</span>
+                </div>
+                {/* Directions */}
+                {Array.from(dirMap.entries()).sort(([a], [b]) => a - b).map(([dirId, deps]) => (
+                  <div key={dirId} className="space-y-1 ml-2 border-l border-gray-200/50 dark:border-gray-700/50 pl-2">
+                    <div className="text-[11px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
+                      {dirId === 0 ? '▶ Outbound' : '◀ Inbound'} — {directionLabels[dirId as 0 | 1] || `Direction ${dirId}`}
+                    </div>
+                    {deps.slice(0, 3).map((dep, depIndex) => {
+                      const globalIndex = sortedDepartures.findIndex(d => d === dep);
+                      const countdown = countdowns.get(globalIndex) ?? { vehicle: null, etaMinutes: null, distanceMeters: null, isPredicted: false };
+                      return (
+                        <DepartureCard
+                          key={`${dep.routeGtfsId}-${dep.serviceDay}-${dep.scheduledDeparture}-${depIndex}`}
+                          departure={dep}
+                          onClick={() => onDepartureClick(dep)}
+                          vehicleOnMap={countdown.vehicle !== null}
+                          countdown={countdown}
+                          now={now}
+                          updatesUnavailable={updatesUnavailable}
+                        />
+                      );
+                    })}
+                    {deps.length > 3 && (
+                      <div className="text-xs text-gray-500 dark:text-gray-400 ml-1 mt-1">
+                        +{deps.length - 3} more departures
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
             );
           })}
         </div>

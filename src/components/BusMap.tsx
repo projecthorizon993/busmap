@@ -344,7 +344,6 @@ const BusMapComponent = ({ patterns, onVehicleClick, nearbyRadius, selectedVehic
   const vehicles = useMemo(() => Array.from(vehiclesMap.values()), [vehiclesMap]);
   const subscribedRoutes = useSubscriptionStore((state) => state.subscribedRoutes);
   const showRouteLines = useSettingsStore((state) => state.showRouteLines);
-  const showStops = useSettingsStore((state) => state.showStops);
   const routeColorMode = useSettingsStore((state) => state.routeColorMode);
   const showVehicleTerminusLabel = useSettingsStore((state) => state.showVehicleTerminusLabel);
   const markerSizeLevel = useSettingsStore((state) => state.markerSizeLevel);
@@ -1071,8 +1070,8 @@ const BusMapComponent = ({ patterns, onVehicleClick, nearbyRadius, selectedVehic
       }
     }
 
-    // Include nearby stops when showStops is on
-    if (showStops && nearbyStops) {
+    // Always include nearby stops as green dots on map
+    if (nearbyStops) {
       for (const stop of nearbyStops) {
         if (!(stop.gtfsId in stopById)) {
           stopById[stop.gtfsId] = stop;
@@ -1113,7 +1112,7 @@ const BusMapComponent = ({ patterns, onVehicleClick, nearbyRadius, selectedVehic
         };
       }),
     };
-  }, [showStops, nearbyStops, selectedStop, subscribedStops, selectedVehicleRouteGtfsId, selectedVehicleGtfsDir, selectedRouteId, selectedStopRouteIds]);
+  }, [nearbyStops, selectedStop, subscribedStops, selectedVehicleRouteGtfsId, selectedVehicleGtfsDir, selectedRouteId, selectedStopRouteIds]);
 
   // Build GeoJSON for user location circles (flat on 3D tilted maps)
   const userCirclesGeoJson = useMemo((): FeatureCollection<Polygon> => {
