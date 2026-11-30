@@ -2,7 +2,7 @@ import { memo, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import type { Stop } from '@/types';
 import { TRANSPORT_COLORS } from '@/types';
-import { useStopStore, useSubscribedStopStore, useSettingsStore, useLocationStore } from '@/stores';
+import { useStopStore, useSubscribedStopStore, useLocationStore } from '@/stores';
 import { getStopTermini, haversineDistance } from '@/lib';
 import { StarToggleButton } from './StarToggleButton';
 import { KM_IN_METERS } from '@/constants';
@@ -11,6 +11,7 @@ interface NearbyStopsProps {
   stops: Array<Stop & { distance?: number }>;
   isLoading: boolean;
   onStopClick: (stop: Stop) => void;
+  debugStops?: Stop[];
 }
 
 const formatDistance = (meters: number): string => {
@@ -160,11 +161,10 @@ const StopIcon = ({ mode }: { mode: string }) => {
   }
 };
 
-const NearbyStopsComponent = ({ stops, isLoading, onStopClick }: NearbyStopsProps) => {
+const NearbyStopsComponent = ({ stops, isLoading, onStopClick, debugStops: _debugStops }: NearbyStopsProps) => {
   const selectedStop = useStopStore((state) => state.selectedStop);
   const subscribedStops = useSubscribedStopStore((state) => state.subscribedStops);
   const { subscribeToStop, unsubscribeFromStop, isStopSubscribed } = useSubscribedStopStore();
-  const showStops = useSettingsStore((state) => state.showStops);
   const userLocation = useLocationStore((state) => state.userLocation);
   const lastKnownLocation = useLocationStore((state) => state.lastKnownLocation);
 
@@ -223,98 +223,71 @@ const NearbyStopsComponent = ({ stops, isLoading, onStopClick }: NearbyStopsProp
     );
   }
 
-  const hasVisibleNearby = showStops && nearbyOnly.length > 0;
-  const isAllStopsMode = !userLocation && !lastKnownLocation;
-
-  if (subscribedStops.length === 0 && !hasVisibleNearby && !isAllStopsMode) {
+  // Always render stops if we have them - simplified logic
+  if (stops.length > 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-8 text-center">
-        <div className="w-16 h-16 mb-4 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/60 dark:border-emerald-800/40 flex items-center justify-center">
-          <svg className="w-8 h-8 text-emerald-500 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={1.5}
-              d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
-            />
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-          </svg>
-        </div>
-        <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-1">
-          {!showStops && stops.length > 0 ? 'Nearby stops hidden' : 'No stops'}
-        </h3>
-        <p className="text-sm text-gray-500 dark:text-gray-400 max-w-[220px]">
-          {!showStops && stops.length > 0
-            ? 'Enable "Show stops on map" in Settings or search for stops to save them'
-            : 'Search for stops to save them, or enable nearby mode to discover stops near you'}
-        </p>
-      </div>
-    );
-  }
-
-  if (subscribedStops.length === 0 && isAllStopsMode && stops.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center py-8 text-center">
-        <div className="w-16 h-16 mb-4 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/60 dark:border-emerald-800/40 flex items-center justify-center">
-          <svg className="w-8 h-8 text-emerald-500 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={1.5}
-              d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
-            />
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-          </svg>
-        </div>
-        <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-1">No stops available</h3>
-        <p className="text-sm text-gray-500 dark:text-gray-400 max-w-[220px]">
-          Unable to load stops data. Please try again later.
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-2 px-0.5">
-      {/* Subscribed stops always shown */}
-      <AnimatePresence mode="popLayout" initial={false}>
-        {subscribedStopCards.map((stop) => (
-          <motion.div
-            key={stop.gtfsId}
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, x: -100 }}
-            transition={{ opacity: { duration: 0.15 }, scale: { duration: 0.15 } }}
-          >
-            <StopCard
-              stop={stop}
-              isSelected={selectedStop?.gtfsId === stop.gtfsId}
-              isSubscribed={true}
-              onCardClick={() => onStopClick(stop)}
-              onSubscriptionToggle={() => handleSubscriptionToggle(stop)}
-            />
-          </motion.div>
-        ))}
-      </AnimatePresence>
-
-      {/* Nearby stops section - only when showStops is enabled */}
-      {showStops && nearbyOnly.length > 0 && (
-        <div className={subscribedStops.length > 0 ? 'pt-2' : ''}>
-          <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2 px-1">Nearby Stops</h3>
-          <div className="space-y-2">
-            {nearbyOnly.map((stop) => (
+      <div className="space-y-2 px-0.5">
+        {/* Subscribed stops always shown */}
+        <AnimatePresence mode="popLayout" initial={false}>
+          {subscribedStopCards.map((stop) => (
+            <motion.div
+              key={stop.gtfsId}
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, x: -100 }}
+              transition={{ opacity: { duration: 0.15 }, scale: { duration: 0.15 } }}
+            >
               <StopCard
-                key={stop.gtfsId}
                 stop={stop}
                 isSelected={selectedStop?.gtfsId === stop.gtfsId}
-                isSubscribed={false}
+                isSubscribed={true}
                 onCardClick={() => onStopClick(stop)}
                 onSubscriptionToggle={() => handleSubscriptionToggle(stop)}
               />
-            ))}
+            </motion.div>
+          ))}
+        </AnimatePresence>
+
+        {/* Nearby stops section - always show when available */}
+        {nearbyOnly.length > 0 && (
+          <div className={subscribedStops.length > 0 ? 'pt-2' : ''}>
+            <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2 px-1">Nearby Stops</h3>
+            <div className="space-y-2">
+              {nearbyOnly.map((stop) => (
+                <StopCard
+                  key={stop.gtfsId}
+                  stop={stop}
+                  isSelected={selectedStop?.gtfsId === stop.gtfsId}
+                  isSubscribed={false}
+                  onCardClick={() => onStopClick(stop)}
+                  onSubscriptionToggle={() => handleSubscriptionToggle(stop)}
+                />
+              ))}
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
+    );
+  }
+
+  // Only show empty state if we truly have no stops data
+  return (
+    <div className="flex flex-col items-center justify-center py-8 text-center">
+      <div className="w-16 h-16 mb-4 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/60 dark:border-emerald-800/40 flex items-center justify-center">
+        <svg className="w-8 h-8 text-emerald-500 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={1.5}
+            d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
+          />
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+      </div>
+      <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-1">No stops available</h3>
+      <p className="text-sm text-gray-500 dark:text-gray-400 max-w-[220px]">
+        Unable to load stops data. Please try again later.
+      </p>
     </div>
   );
 };
