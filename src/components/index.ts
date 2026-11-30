@@ -11,3 +11,4 @@ export { FloatingActionButton } from './FloatingActionButton';
 export { SettingsPanel } from './SettingsPanel';
 export { UpdateToast } from './UpdateToast';
 export { StarToggleButton } from './StarToggleButton';
+export { TripPlanner } from './TripPlanner';

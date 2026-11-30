@@ -5,6 +5,7 @@ import { useRoutes, getStopTermini, normalizeMode, resolveRouteColor } from '@/l
 import type { Route, TransportMode, Stop, StopRoute } from '@/types';
 import { TRANSPORT_COLORS } from '@/types';
 import { StarToggleButton } from './StarToggleButton';
+import { TripPlanner } from './TripPlanner';
 
 interface StatusBarProps {
   onActivateRoute?: (route: Route) => void;
@@ -40,7 +41,7 @@ const MODE_LABELS: Record<TransportMode, string> = {
   robot: 'Robot',
 };
 
-type SearchFilter = TransportMode | 'stops';
+type SearchFilter = TransportMode | 'stops' | 'trip';
 
 interface FilterChipProps {
   active: boolean;
@@ -128,6 +129,7 @@ const StatusBarComponent = ({ onActivateRoute, onToggleRouteSubscription, stops,
   const [search, setSearch] = useState('');
   const [activeFilters, setActiveFilters] = useState<Set<SearchFilter>>(loadFilters);
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [showTripPlanner, setShowTripPlanner] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -180,6 +182,20 @@ const StatusBarComponent = ({ onActivateRoute, onToggleRouteSubscription, stops,
     setIsSearching(false);
     setSearch('');
     setSelectedIndex(0);
+    setShowTripPlanner(false);
+  }, []);
+
+  const toggleTripPlanner = useCallback(() => {
+    setShowTripPlanner(prev => {
+      const next = !prev;
+      if (next) {
+        setIsSearching(true);
+        setActiveFilters(new Set(['trip']));
+      } else {
+        setActiveFilters(loadFilters());
+      }
+      return next;
+    });
   }, []);
 
   // Focus input when search mode is active
@@ -547,6 +563,12 @@ const StatusBarComponent = ({ onActivateRoute, onToggleRouteSubscription, stops,
                       onClick={() => toggleFilter(mode)}
                     />
                   ))}
+                  <FilterChip
+                    active={activeFilters.has('trip')}
+                    color="#8b5cf6"
+                    label="Trip Planner"
+                    onClick={toggleTripPlanner}
+                  />
                 </div>
 
                 {/* Results — unified and sorted by match tier + proximity */}
@@ -658,6 +680,19 @@ const StatusBarComponent = ({ onActivateRoute, onToggleRouteSubscription, stops,
                 )}
                 </div>
               </motion.div>
+            )}
+          </AnimatePresence>
+          
+          {/* Trip Planner */}
+          <AnimatePresence>
+            {showTripPlanner && (
+              <TripPlanner
+                onClose={() => { setShowTripPlanner(false); closeSearch(); }}
+                onPlanTrip={(_fromStop, _toStop, _route, _pattern) => {
+                  setShowTripPlanner(false);
+                  closeSearch();
+                }}
+              />
             )}
           </AnimatePresence>
         </div>
