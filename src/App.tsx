@@ -26,7 +26,7 @@ import {
   watchUserLocation,
 } from '@/stores';
 import { findMatchingVehicle, haversineDistance, mqttService, resolveRouteColor, useNow, useRoutePatterns, useStops } from '@/lib';
-import { ROUTE_PATTERNS_CACHE_KEY } from '@/lib/api';
+import { ROUTE_PATTERNS_CACHE_KEY, getCachedRoutes, getCachedStops } from '@/lib/api';
 import { EtaNotification } from '@/components/EtaNotification';
 import { useEtaProximityMonitor } from '@/components/useEtaProximityMonitor';
 import { getProvider } from '@/lib/provider';
@@ -471,6 +471,12 @@ const App = () => {
     }
   }, [theme]);
 
+  // Initialize cache: populate localStorage from CacheStorage for prefetched data
+  useEffect(() => {
+    getCachedRoutes().catch(console.error);
+    getCachedStops().catch(console.error);
+  }, []);
+
   // Connect to MQTT on mount
   useEffect(() => {
     mqttService.connect().catch(console.error);
@@ -590,7 +596,7 @@ const App = () => {
     gtfsId: string; name: string; lat: number; lon: number;
     vehicleMode: 'bus'; routes: StopRoute[]; code: string;
   }>>([]);
-  const provider = getProvider();
+  const provider = useMemo(() => getProvider(), []);
 
   const nowMinute = useNow(60_000);
   const rushHour = useMemo(() => {
@@ -1303,7 +1309,7 @@ const App = () => {
         activatedRoute={activatedRoute}
         onRouteSelect={clearRouteSelection}
         bottomPadding={sheetHeight}
-        nearbyStops={nearbyStopsWithinRadius}
+        nearbyStops={stopsForSearch}
         onStopClick={handleStopClick}
         onStopDeselect={handleStopBack}
         onRouteActivate={handleMapRouteActivate}
@@ -1638,9 +1644,11 @@ const App = () => {
             />
           ) : (
             <NearbyStops
+              key={`stops-${allStops?.length ?? 0}-${stableCoords ? 'nearby' : 'all'}`}
               stops={stableCoords ? nearbyStopsWithinRadius : stopsForSearch}
               isLoading={stopsLoading}
               onStopClick={handleStopClick}
+              debugStops={allStops}
             />
           )}
         </div>
