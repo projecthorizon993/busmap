@@ -291,7 +291,8 @@ export const vietnamProvider: TransitProvider = {
 
   fetchStopTimetable: async (stopId: string): Promise<StopTimetableResult> => {
     const regionCode = getActiveRegionCode();
-    const payload = await getJson(`${PROXY_BASE}/api/eta?regionCode=${encodeURIComponent(regionCode)}&stationId=${encodeURIComponent(stopId)}&group=1&isInternalStation=0`);
+    // Pass gtfsId to worker which maps to ETA stationId via etaStationId field
+    const payload = await getJson(`${PROXY_BASE}/api/eta?regionCode=${encodeURIComponent(regionCode)}&gtfsId=${encodeURIComponent(stopId)}&group=1&isInternalStation=0`);
     const routes = Array.isArray(payload) ? payload : [];
     const nowSec = Math.floor(Date.now() / 1000);
     const midnight = nowSec - (nowSec % 86400);

@@ -50,6 +50,40 @@ async function fetchVinBus(path, env) {
   return decryptMessage(text, env.VITE_VIETNAM_DECRYPT_KEY || 'ViNbus2o21#K3(y)th3BUSNiElectric');
 }
 
+// Build a mapping from (lat, lng) rounded to 4 decimals -> ETA stationId
+async function buildEtaStationMapping(env) {
+  const cache = caches.default;
+  const cacheKey = new Request('https://busmap-cache/eta-station-mapping');
+  const cached = await cache.match(cacheKey);
+  if (cached) return cached.json();
+
+  try {
+    const stationList = await fetchVinBus('/client/station/list?regionCode=hn', env);
+    if (!Array.isArray(stationList)) return new Map();
+
+    const mapping = new Map();
+    for (const s of stationList) {
+      const lat = typeof s.lat === 'number' ? s.lat : Number(s.lat);
+      const lng = typeof s.lng === 'number' ? s.lng : Number(s.lng);
+      const stationId = s.stationId;
+      if (Number.isFinite(lat) && Number.isFinite(lng) && stationId) {
+        // Round to 4 decimals (~11m) for matching
+        const key = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+        mapping.set(key, stationId);
+      }
+    }
+
+    const res = new Response(JSON.stringify(Array.from(mapping.entries())), {
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=86400' },
+    });
+    await cache.put(cacheKey, res.clone());
+    return mapping;
+  } catch (e) {
+    console.error('Failed to build ETA station mapping:', e);
+    return new Map();
+  }
+}
+
 async function getRoutes(region, env, ctx) {
   const cache = caches.default;
   const cacheKey = new Request(`https://busmap-cache/api/routes?region=${region}`);
@@ -78,6 +112,9 @@ async function getStops(region, env, ctx) {
   const cached = await cache.match(cacheKey);
   if (cached) return cached.json();
 
+  // Build ETA station mapping
+  const etaMapping = await buildEtaStationMapping(env);
+
   const routes = await getRoutes(region, env, ctx);
   const stationsById = new Map();
   // Cap to 45 routes to stay safely below Cloudflare's 50-subrequest limit per invocation
@@ -88,20 +125,26 @@ async function getStops(region, env, ctx) {
       for (const s of stations) {
         const stationId = s.stationId ?? s.id;
         if (!stationId) continue;
+        const lat = typeof s.lat === 'number' ? s.lat : 0;
+        const lon = typeof s.lng === 'number' ? s.lng : 0;
         const routeEntry = { gtfsId: route.gtfsId, shortName: route.shortName, longName: route.longName, mode: 'bus' };
         const key = String(stationId);
         const existing = stationsById.get(key);
         if (existing) {
           if (!existing.routes.some((r) => r.gtfsId === route.gtfsId)) existing.routes.push(routeEntry);
         } else {
+          // Look up ETA stationId by lat/lng
+          const etaKey = `${lat.toFixed(4)},${lon.toFixed(4)}`;
+          const etaStationId = etaMapping.get(etaKey);
           stationsById.set(key, {
             gtfsId: key,
             name: String(s.stationName ?? s.name ?? key),
             code: key,
-            lat: typeof s.lat === 'number' ? s.lat : 0,
-            lon: typeof s.lng === 'number' ? s.lng : 0,
+            lat,
+            lon,
             vehicleMode: 'bus',
             routes: [routeEntry],
+            etaStationId: etaStationId || null,
           });
         }
       }
@@ -177,10 +220,22 @@ export default {
     }
 
     if (path === '/api/eta') {
-      const stationId = url.searchParams.get('stationId');
-      if (!stationId) {
-        return new Response(JSON.stringify({ error: 'stationId required' }), { status: 400, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } });
+      let stationId = url.searchParams.get('stationId');
+      const gtfsId = url.searchParams.get('gtfsId');
+      
+      // If gtfsId provided, look up the stop and get its etaStationId
+      if (!stationId && gtfsId) {
+        const stops = await getStops(region, env, ctx);
+        const stop = stops.find(s => s.gtfsId === gtfsId);
+        if (stop?.etaStationId) {
+          stationId = String(stop.etaStationId);
+        }
       }
+      
+      if (!stationId) {
+        return new Response(JSON.stringify({ error: 'stationId or gtfsId required' }), { status: 400, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } });
+      }
+      
       const vinbusPath = `/client/station/estimate_bus_to_station?regionCode=${encodeURIComponent(region)}&stationId=${encodeURIComponent(stationId)}&group=${encodeURIComponent(url.searchParams.get('group') || '1')}&isInternalStation=${encodeURIComponent(url.searchParams.get('isInternalStation') || '0')}`;
       const vinbusUrl = new URL(`${env.VINBUS_API_BASE}${vinbusPath}`);
       try {
