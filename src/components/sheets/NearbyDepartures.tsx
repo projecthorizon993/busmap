@@ -16,7 +16,7 @@ function StopPreview({ stop, now, onSelect }: { stop: NearbyStop; now: number; o
   const unavailable = isError || fetchStatus === 'paused' || now - dataUpdatedAt > 90_000;
   return (
     <button type="button" onClick={() => onSelect(stop)} aria-label={`Departures from ${stop.name}`}
-      className="w-full rounded-xl border border-gray-100 p-3 text-left hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-primary-500">
+      className="w-full rounded-2xl bg-white/60 dark:bg-gray-800/60 backdrop-blur-sm border border-white/50 dark:border-gray-700/40 p-3 text-left hover:bg-white/80 dark:hover:bg-gray-700/80 shadow-glass transition-all duration-150 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-primary-500">
       <div className="flex items-baseline justify-between gap-2">
         <span className="min-w-0 truncate text-sm font-semibold text-gray-900 dark:text-white">{stop.name} <span className="font-normal text-xs text-gray-500">{stop.code}</span></span>
         <span className="shrink-0 text-xs text-gray-500 dark:text-gray-400">{stop.distance !== undefined ? Math.round(stop.distance) + ' m' : '—'}</span>

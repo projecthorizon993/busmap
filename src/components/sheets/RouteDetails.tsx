@@ -106,14 +106,14 @@ export const RouteDetails = ({
           const group = routeVehicles.filter((vehicle) => vehicle.direction === direction);
           if (!group.length) return null;
           const destination = group[0].headsign || 'Unknown destination';
-          return <div key={direction} className="overflow-hidden rounded-xl border border-gray-200 dark:border-gray-800">
-            <h4 className="bg-gray-50 px-3 py-2 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">Towards {destination}</h4>
-            <div className="divide-y divide-gray-100 dark:divide-gray-800">
+          return <div key={direction} className="overflow-hidden rounded-2xl border border-white/50 dark:border-gray-700/50 bg-white/60 dark:bg-gray-800/60 backdrop-blur-sm shadow-glass">
+            <h4 className="bg-white/50 px-3 py-2 text-xs font-medium text-gray-600 dark:bg-gray-800/80 dark:text-gray-300 border-b border-gray-100/80 dark:border-gray-700/50">Towards {destination}</h4>
+            <div className="divide-y divide-gray-100/80 dark:divide-gray-700/50">
               {group.map((vehicle) => {
                 const delayClass = vehicle.delay > DELAY_LATE_THRESHOLD ? 'text-red-600 dark:text-red-400'
                   : vehicle.delay < DELAY_EARLY_THRESHOLD ? 'text-amber-700 dark:text-amber-400' : 'text-gray-700 dark:text-gray-300';
                 return <button key={vehicle.vehicleId} onClick={() => onVehicleSelect?.(vehicle)} disabled={!onVehicleSelect}
-                  className="flex min-h-14 w-full items-center gap-3 px-3 py-2.5 text-left enabled:hover:bg-gray-50 dark:enabled:hover:bg-gray-800 focus-visible:outline-primary-500">
+                  className="flex min-h-14 w-full items-center gap-3 px-3 py-2.5 text-left enabled:hover:bg-white/80 dark:enabled:hover:bg-gray-700/70 focus-visible:outline-primary-500 transition-colors">
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-medium text-gray-900 dark:text-white">Vehicle {vehicle.vehicleNumber}</div>
                     <div className="text-xs text-gray-500 dark:text-gray-400">{vehicle.headsign && vehicle.headsign !== destination ? vehicle.headsign + ' · ' : ''}{formatSpeed(vehicle.speed)}</div>

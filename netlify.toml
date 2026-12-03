@@ -1,5 +1,0 @@
-# busmap.netlify.app only redirects to https://busmap.fruitiex.org (see
-# deploy/netlify-redirect). Nothing is built, so deploys need no build minutes.
-[build]
-  command = ""
-  publish = "deploy/netlify-redirect"

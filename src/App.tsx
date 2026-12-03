@@ -16,6 +16,7 @@ import {
   UpdateToast,
   StarToggleButton,
   EtaNotification,
+  TripPlanner,
 } from '@/components';
 import {
   useSettingsStore,
@@ -117,7 +118,7 @@ const WaitTimeDisplay: React.FC<WaitTimeDisplayProps> = ({
     : `${seconds}"`;
 
   return (
-    <div className="fixed bottom-24 left-4 right-4 z-40 flex items-center gap-3 rounded-2xl bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl border border-white/50 dark:border-gray-700/60 px-3.5 py-2.5 shadow-float">
+    <div className="fixed bottom-24 left-4 right-20 max-w-md z-30 flex items-center gap-3 rounded-2xl bg-white/85 dark:bg-gray-900/85 backdrop-blur-xl border border-white/50 dark:border-gray-700/60 px-3.5 py-2.5 shadow-float">
       <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-100 to-teal-100 dark:from-emerald-900/60 dark:to-teal-900/60 flex items-center justify-center text-emerald-700 dark:text-emerald-300 font-bold text-sm">
         🚌
       </div>
@@ -242,6 +243,7 @@ const findSelectedRoute = (
 const App = () => {
   initLogger();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [showTripPlanner, setShowTripPlanner] = useState(false);
   const [activeTab, setActiveTab] = useState<SheetTab>(loadSavedTab);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
@@ -1274,7 +1276,7 @@ const App = () => {
   return (
     <div className="h-full w-full relative bg-gray-100 dark:bg-gray-950">
       {rushHour && (
-        <div className="fixed top-14 left-4 right-4 z-40 pointer-events-none">
+        <div className="fixed top-16 left-4 right-4 z-30 pointer-events-none">
           <div className="mx-auto max-w-md rounded-xl bg-amber-100/85 dark:bg-amber-900/85 backdrop-blur-md border border-amber-200/80 dark:border-amber-700/70 px-3 py-1.5 text-center text-xs text-amber-800 dark:text-amber-100 shadow-sm">
             Rush hour (6–8 AM, 4–7 PM): live vehicle ETA may be unpredictable.
           </div>
@@ -1320,7 +1322,13 @@ const App = () => {
       />
 
       {/* Status bar with search */}
-      <StatusBar onActivateRoute={handleActivateRoute} onToggleRouteSubscription={handleSelectRoute} stops={stopsForSearch} onStopClick={handleStopClick} />
+      <StatusBar
+        onActivateRoute={handleActivateRoute}
+        onToggleRouteSubscription={handleSelectRoute}
+        stops={stopsForSearch}
+        onStopClick={handleStopClick}
+        onOpenTripPlanner={() => setShowTripPlanner(true)}
+      />
 
       {/* FABs - bottom right, move with bottom sheet */}
       <motion.div
@@ -1472,7 +1480,7 @@ const App = () => {
               </button>
               {nearbyMenuOpen && nearbyMenuRect && (
                 <div
-                  className="fixed w-56 bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 py-1 z-50"
+                  className="fixed w-56 bg-white/90 dark:bg-gray-900/90 backdrop-blur-xl rounded-2xl shadow-float border border-white/50 dark:border-gray-700/60 py-1 z-50"
                   style={nearbyMenuRect.above
                     ? { bottom: window.innerHeight - nearbyMenuRect.top + 4, right: nearbyMenuRect.right }
                     : { top: nearbyMenuRect.top, right: nearbyMenuRect.right }
@@ -1654,6 +1662,20 @@ const App = () => {
         </div>
       </BottomSheet>
 
+      {/* Trip planner modal */}
+      <AnimatePresence>
+        {showTripPlanner && (
+          <TripPlanner
+            onClose={() => setShowTripPlanner(false)}
+            onPlanTrip={(fromStop, _toStop, route) => {
+              if (route) handleActivateRoute(route);
+              useLocationStore.getState().flyToLocation(fromStop.lat, fromStop.lon, 15);
+              setShowTripPlanner(false);
+            }}
+          />
+        )}
+      </AnimatePresence>
+
       {/* Settings panel */}
       <SettingsPanel isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
 
@@ -1714,7 +1736,7 @@ const RoutesList = ({ routes, onUnsubscribe, onRouteClick, selectedRouteId, hasN
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, x: -100 }}
               transition={{ opacity: { duration: 0.15 }, scale: { duration: 0.15 } }}
-              className={`bg-gray-50 dark:bg-gray-800 rounded-xl p-2 min-[425px]:p-3 flex items-center gap-3 cursor-pointer transition-colors hover:bg-gray-100 dark:hover:bg-gray-700 ${isSelected ? 'outline-solid outline-2 outline-primary-500' : ''}`}
+              className={`bg-white/60 dark:bg-gray-800/60 backdrop-blur-sm rounded-2xl p-2 min-[425px]:p-3 flex items-center gap-3 cursor-pointer transition-all duration-150 hover:bg-white/80 dark:hover:bg-gray-700/80 border border-white/50 dark:border-gray-700/40 shadow-glass ${isSelected ? 'ring-2 ring-primary-500/70 border-primary-300 dark:border-primary-600/60' : ''}`}
               onClick={() => onRouteClick?.(route)}
             >
               <div

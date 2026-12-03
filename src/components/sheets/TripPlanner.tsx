@@ -98,7 +98,11 @@ const TripPlannerComponent = memo(({ onClose, onPlanTrip }: TripPlannerProps) =>
 
   return (
     <motion.div
-      className="fixed inset-0 z-50 bg-white dark:bg-gray-900"
+      className="fixed inset-0 z-[60] bg-white/95 dark:bg-gray-950/95 backdrop-blur-xl"
+      style={{
+        paddingTop: 'var(--safe-area-inset-top)',
+        paddingBottom: 'var(--safe-area-inset-bottom)',
+      }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -157,7 +161,7 @@ const TripPlannerComponent = memo(({ onClose, onPlanTrip }: TripPlannerProps) =>
               <motion.div
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
-                className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-lg overflow-hidden z-10 max-h-60 overflow-y-auto"
+                className="absolute top-full left-0 right-0 mt-1 bg-white/95 dark:bg-gray-800/95 backdrop-blur-xl rounded-xl border border-gray-200 dark:border-gray-700 shadow-float overflow-hidden z-20 max-h-60 overflow-y-auto"
               >
                 {fromResults.map(stop => (
                   <button
@@ -222,7 +226,7 @@ const TripPlannerComponent = memo(({ onClose, onPlanTrip }: TripPlannerProps) =>
               <motion.div
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
-                className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-lg overflow-hidden z-10 max-h-60 overflow-y-auto"
+                className="absolute top-full left-0 right-0 mt-1 bg-white/95 dark:bg-gray-800/95 backdrop-blur-xl rounded-xl border border-gray-200 dark:border-gray-700 shadow-float overflow-hidden z-20 max-h-60 overflow-y-auto"
               >
                 {toResults.map(stop => (
                   <button
@@ -256,8 +260,8 @@ const TripPlannerComponent = memo(({ onClose, onPlanTrip }: TripPlannerProps) =>
         </div>
 
         {/* Results */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {fromStop && toStop && !isCalculating && plans.length === 0 && (
+        <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin p-4 space-y-4">
+          {(!fromStop || !toStop) && (
             <div className="text-center py-8 text-gray-500 dark:text-gray-400">
               <svg className="w-12 h-12 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />

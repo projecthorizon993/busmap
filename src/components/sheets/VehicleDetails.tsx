@@ -195,11 +195,11 @@ export const VehicleDetails = ({
           Trip stops
         </h3>
         {isTripLoading ? (
-          <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-3 text-sm text-gray-500 dark:text-gray-400">
+          <div className="bg-white/60 dark:bg-gray-800/60 backdrop-blur-sm border border-white/50 dark:border-gray-700/40 rounded-2xl p-3 text-sm text-gray-500 dark:text-gray-400 shadow-glass">
             Loading stops...
           </div>
         ) : visibleStops.length > 0 ? (
-          <div className="bg-gray-50 dark:bg-gray-800 rounded-xl divide-y divide-gray-200 dark:divide-gray-700 overflow-hidden">
+          <div className="bg-white/60 dark:bg-gray-800/60 backdrop-blur-sm border border-white/50 dark:border-gray-700/40 rounded-2xl divide-y divide-gray-200/70 dark:divide-gray-700/60 overflow-hidden shadow-glass">
             {shownStops.map(({ stop, status }) => {
               const isCanceled = stop.realtimeState === 'CANCELED';
               const departure = getStopDeparture(stop, vehicle.delay);

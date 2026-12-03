@@ -66,7 +66,7 @@ const DepartureCard = memo(({ departure, onClick, vehicleOnMap, countdown, now, 
     <button
       type="button"
       disabled={isCanceled || !vehicleOnMap}
-      className={`w-full text-left bg-gray-50 dark:bg-gray-800 rounded-xl p-2 min-[425px]:p-3 enabled:hover:bg-gray-100 dark:enabled:hover:bg-gray-700 disabled:cursor-default focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-primary-500 transition-all duration-150 ${isCanceled ? 'opacity-50' : ''}`}
+      className={`w-full text-left bg-white/60 dark:bg-gray-800/60 backdrop-blur-sm border border-white/50 dark:border-gray-700/40 rounded-2xl p-2 min-[425px]:p-3 enabled:hover:bg-white/80 dark:enabled:hover:bg-gray-700/80 disabled:cursor-default focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-primary-500 shadow-glass transition-all duration-150 ${isCanceled ? 'opacity-50' : ''}`}
       onClick={onClick}
     >
       <div className="flex items-center gap-3">

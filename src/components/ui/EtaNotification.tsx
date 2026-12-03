@@ -15,11 +15,11 @@ export const EtaNotification: React.FC<EtaNotificationProps> = ({
     : `${seconds}s`;
 
   return (
-    <div className="fixed top-16 left-4 right-4 z-50 flex items-start gap-3 rounded-2xl bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border border-white/50 dark:border-gray-700/60 p-3.5 shadow-float">
+    <div className="fixed top-16 left-4 right-4 max-w-md mx-auto z-40 flex items-start gap-3 rounded-2xl bg-white/85 dark:bg-gray-900/85 backdrop-blur-xl border border-white/50 dark:border-gray-700/60 p-3.5 shadow-float">
       <div className="flex-shrink-0 w-8 h-8 rounded-full bg-amber-100 dark:bg-amber-800 flex items-center justify-center text-amber-700 dark:text-amber-200 font-bold text-xs">
         🚌
       </div>
-      <div className="flex-1">
+      <div className="flex-1 min-w-0">
         <div className="text-sm font-semibold text-amber-800 dark:text-amber-100">
           Bus {routeShortName} approaching
         </div>

@@ -66,11 +66,11 @@ export const BusETAEstimate: React.FC<BusETAEstimateProps> = ({
         </div>
 
         {/* Stop name + status */}
-        <div className="flex items-start gap-2">
-          <div className="text-[10px] text-gray-700 dark:text-gray-300 truncate">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex-1 min-w-0 text-[10px] text-gray-700 dark:text-gray-300 truncate">
             {estimate.stopName}
           </div>
-          <div className="text-[10px] text-amber-600 dark:text-amber-300 font-bold truncate">
+          <div className="shrink-0 text-[10px] text-amber-600 dark:text-amber-300 font-bold">
             {estimate.infoText || (estimate.isLiveData ? 'Live' : 'Scheduled')}
           </div>
         </div>

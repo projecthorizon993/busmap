@@ -83,7 +83,7 @@ export const fetchVehicleTrip = (
 
 const ROUTES_CACHE_KEY = 'routes';
 const STOPS_CACHE_KEY = 'stops';
-export const ROUTE_PATTERNS_CACHE_KEY = 'busmap-route-patterns-cache';
+export const ROUTE_PATTERNS_CACHE_KEY = 'route-patterns-cache';
 
 const normalizeCachedRoutes = (value: unknown): Route[] | null => {
   if (!Array.isArray(value)) return null;
@@ -152,7 +152,8 @@ export const setCachedRoutePatterns = async (patternsByRouteId: Map<string, Rout
   if (patternsByRouteId.size === 0) return;
   await Promise.all(Array.from(patternsByRouteId, async ([routeId, patterns]) => {
     const key = `${ROUTE_PATTERNS_CACHE_KEY}:${routeId}`;
-    await cache().writePersistentTimedCacheValue(key, 'patterns', patterns);
+    const serialized = JSON.stringify({ patterns, timestamp: Date.now() });
+    await cache().writeCacheStorageItem(key, serialized);
   }));
 };
 

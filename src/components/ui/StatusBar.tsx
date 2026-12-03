@@ -1,4 +1,5 @@
 import { memo, useState, useCallback, useRef, useEffect, useMemo, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useVehicleStore, useSubscriptionStore, useSubscribedStopStore, useSettingsStore } from '@/stores';
 import { useRoutes, getStopTermini, normalizeMode, resolveRouteColor } from '@/lib';
@@ -12,6 +13,7 @@ interface StatusBarProps {
   onToggleRouteSubscription?: (route: Route) => void;
   stops?: SearchableStop[];
   onStopClick?: (stop: Stop) => void;
+  onOpenTripPlanner?: () => void;
 }
 
 type SearchResultItem =
@@ -108,7 +110,7 @@ const saveFilters = (filters: Set<SearchFilter>) => {
   } catch { /* ignore */ }
 };
 
-const StatusBarComponent = ({ onActivateRoute, onToggleRouteSubscription, stops, onStopClick }: StatusBarProps) => {
+const StatusBarComponent = ({ onActivateRoute, onToggleRouteSubscription, stops, onStopClick, onOpenTripPlanner }: StatusBarProps) => {
   const connectionStatus = useVehicleStore((state) => state.connectionStatus);
   const totalVehicleCount = useVehicleStore((state) => state.vehicles.size);
   const subscribedVehicleCount = useVehicleStore((state) => {
@@ -186,6 +188,11 @@ const StatusBarComponent = ({ onActivateRoute, onToggleRouteSubscription, stops,
   }, []);
 
   const toggleTripPlanner = useCallback(() => {
+    if (onOpenTripPlanner) {
+      closeSearch();
+      onOpenTripPlanner();
+      return;
+    }
     setShowTripPlanner(prev => {
       const next = !prev;
       if (next) {
@@ -196,7 +203,7 @@ const StatusBarComponent = ({ onActivateRoute, onToggleRouteSubscription, stops,
       }
       return next;
     });
-  }, []);
+  }, [onOpenTripPlanner, closeSearch]);
 
   // Focus input when search mode is active
   useEffect(() => {
@@ -683,18 +690,21 @@ const StatusBarComponent = ({ onActivateRoute, onToggleRouteSubscription, stops,
             )}
           </AnimatePresence>
           
-          {/* Trip Planner */}
-          <AnimatePresence>
-            {showTripPlanner && (
-              <TripPlanner
-                onClose={() => { setShowTripPlanner(false); closeSearch(); }}
-                onPlanTrip={(_fromStop, _toStop, _route, _pattern) => {
-                  setShowTripPlanner(false);
-                  closeSearch();
-                }}
-              />
-            )}
-          </AnimatePresence>
+          {/* Fallback Trip Planner portal when onOpenTripPlanner is not provided */}
+          {!onOpenTripPlanner && typeof document !== 'undefined' && createPortal(
+            <AnimatePresence>
+              {showTripPlanner && (
+                <TripPlanner
+                  onClose={() => { setShowTripPlanner(false); closeSearch(); }}
+                  onPlanTrip={(_fromStop, _toStop, _route, _pattern) => {
+                    setShowTripPlanner(false);
+                    closeSearch();
+                  }}
+                />
+              )}
+            </AnimatePresence>,
+            document.body,
+          )}
         </div>
       </div>
     </motion.div>

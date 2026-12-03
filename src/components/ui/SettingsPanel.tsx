@@ -183,7 +183,7 @@ const SettingsPanelComponent = ({ isOpen, onClose }: SettingsPanelProps) => {
         <>
           {/* Backdrop */}
           <motion.div
-            className="fixed inset-0 bg-black/50 z-50"
+            className="fixed inset-0 bg-black/50 backdrop-blur-[2px] z-[60]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -192,7 +192,11 @@ const SettingsPanelComponent = ({ isOpen, onClose }: SettingsPanelProps) => {
 
           {/* Panel */}
           <motion.div
-            className="fixed right-0 top-0 bottom-0 w-full max-w-72 md:max-w-sm bg-white dark:bg-gray-900 shadow-xl z-50 flex flex-col"
+            className="fixed right-0 top-0 bottom-0 w-full max-w-72 md:max-w-sm bg-white/92 dark:bg-gray-900/92 backdrop-blur-xl border-l border-white/50 dark:border-gray-700/60 shadow-xl z-[60] flex flex-col"
+            style={{
+              paddingTop: 'var(--safe-area-inset-top)',
+              paddingBottom: 'var(--safe-area-inset-bottom)',
+            }}
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}

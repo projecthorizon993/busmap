@@ -89,7 +89,7 @@ const VehicleCard = memo(
 
     return (
       <div
-        className={`bg-gray-50 dark:bg-gray-800 rounded-xl p-2 min-[425px]:p-3 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-all duration-150 ${isSelected ? 'outline-solid outline-2 outline-primary-500' : ''}`}
+        className={`bg-white/60 dark:bg-gray-800/60 backdrop-blur-sm rounded-2xl p-2 min-[425px]:p-3 cursor-pointer hover:bg-white/80 dark:hover:bg-gray-700/80 border border-white/50 dark:border-gray-700/40 transition-all duration-150 shadow-glass ${isSelected ? 'ring-2 ring-primary-500/70 border-primary-300 dark:border-primary-600/60' : ''}`}
         onClick={onCardClick}
       >
         <div className="flex items-center gap-3">
