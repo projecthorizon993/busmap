@@ -193,6 +193,45 @@ const normalizeVietnamRoute = (r: Record<string, unknown>): Route => {
 };
 
 
+const parseVietnamEtaSeconds = (b: Record<string, unknown>, routeStatus: string, routeInfo: string): { eta: number; isLive: boolean } | null => {
+  const apiTime = Number(b.time ?? NaN);
+  const speed = Number(b.speed ?? -1);
+  if (Number.isFinite(apiTime) && apiTime >= 0) {
+    return { eta: apiTime, isLive: speed >= 0 || apiTime > 0 };
+  }
+
+  const statusStr = String(b.status ?? routeStatus ?? '').trim();
+  const timeMatch = statusStr.match(/(\d{1,2}):(\d{2})/);
+  if (timeMatch) {
+    const targetHours = parseInt(timeMatch[1], 10);
+    const targetMinutes = parseInt(timeMatch[2], 10);
+    if (targetHours >= 0 && targetHours <= 23 && targetMinutes >= 0 && targetMinutes <= 59) {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+      }).formatToParts(new Date());
+      const getPart = (type: string) => parseInt(parts.find((p) => p.type === type)?.value ?? '0', 10);
+      const nowLocalSec = getPart('hour') * 3600 + getPart('minute') * 60 + getPart('second');
+      let targetLocalSec = targetHours * 3600 + targetMinutes * 60;
+      if (targetLocalSec < nowLocalSec - 60) {
+        targetLocalSec += 86400;
+      }
+      return { eta: Math.max(0, targetLocalSec - nowLocalSec), isLive: speed >= 0 };
+    }
+  }
+
+  const infoStr = String(b.info ?? routeInfo ?? '').trim();
+  const minMatch = infoStr.match(/(\d+)\s*min/i);
+  if (minMatch) {
+    return { eta: parseInt(minMatch[1], 10) * 60, isLive: speed >= 0 };
+  }
+
+  return null;
+};
+
 export const vietnamProvider: TransitProvider = {
   id: 'vietnam',
   label: 'Vietnam Transit (vbservice-api.vinbus.vn)',
@@ -303,17 +342,20 @@ export const vietnamProvider: TransitProvider = {
       const routeId = ri.routeId ?? ri.id;
       const routeNo = String(ri.routeNo ?? '');
       const routeName = String(ri.routeName ?? routeNo);
-      const buses = Array.isArray(ri.list) ? ri.list : [];
+      const routeStatus = String(ri.status ?? '');
+      const routeInfo = String(ri.info ?? '');
+      const routeDirection = Number(ri.direction ?? 0);
+      const buses = Array.isArray(ri.list) ? ri.list : [ri];
       for (const bus of buses) {
         if (typeof bus !== 'object' || bus === null) continue;
         const b = bus as Record<string, unknown>;
-        const eta = Number(b.time ?? NaN);
-        if (!Number.isFinite(eta) || eta < 0) continue;
+        const parsed = parseVietnamEtaSeconds(b, routeStatus, routeInfo);
+        if (!parsed) continue;
         departures.push({
-          scheduledDeparture: (nowSec - midnight) + eta,
-          realtimeDeparture: (nowSec - midnight) + eta,
+          scheduledDeparture: (nowSec - midnight) + parsed.eta,
+          realtimeDeparture: (nowSec - midnight) + parsed.eta,
           departureDelay: 0,
-          realtime: true,
+          realtime: parsed.isLive,
           realtimeState: 'UPDATED',
           headsign: routeName,
           serviceDay: midnight,
@@ -321,7 +363,7 @@ export const vietnamProvider: TransitProvider = {
           routeShortName: routeNo,
           routeLongName: routeName,
           routeMode: 'bus',
-          directionId: Number(b.direction ?? 0),
+          directionId: Number(b.direction ?? routeDirection ?? 0),
           tripStartTime: '',
         });
       }

@@ -350,6 +350,21 @@ const BusMapComponent = ({ patterns, onVehicleClick, nearbyRadius, selectedVehic
   const mapStyleUrl = useSettingsStore((state) => MAP_STYLES[state.mapStyle].url);
   const markerSizeScale = getMarkerSizeScale(markerSizeLevel);
 
+  const groupedEstimatedBuses = useMemo(() => {
+    if (!estimatedBuses?.length) return [];
+    const groups = new globalThis.Map<string, BusETAEstimate[]>();
+    for (const est of estimatedBuses) {
+      const key = `${est.estimatedLat.toFixed(4)},${est.estimatedLng.toFixed(4)}`;
+      const list = groups.get(key);
+      if (list) {
+        list.push(est);
+      } else {
+        groups.set(key, [est]);
+      }
+    }
+    return Array.from(groups.entries());
+  }, [estimatedBuses]);
+
   // Stop store
   const selectedStop = useStopStore((state) => state.selectedStop);
   const selectedStopRouteIds = useStopStore((state) => state.selectedStopRouteIds);
@@ -1543,10 +1558,10 @@ const BusMapComponent = ({ patterns, onVehicleClick, nearbyRadius, selectedVehic
       </Source>
 
       {/* ETA-estimated bus markers (VinBus: no live GPS, position estimated from ETA/distance) */}
-      {estimatedBuses?.map((est, idx) => (
+      {groupedEstimatedBuses.map(([coordKey, group]) => (
         <BusETAEstimateComponent
-          key={`${est.routeNo}-${est.busId || idx}-${est.stopLat}-${est.stopLng}`}
-          estimate={est}
+          key={coordKey}
+          estimates={group}
         />
       ))}
 
