@@ -1071,6 +1071,7 @@ const App = () => {
       for (const leg of activeTripPlan.legs) {
         if (leg.mode === 'bus' && leg.route?.gtfsId) {
           ids.add(leg.route.gtfsId);
+          ids.add(prefixRouteId(leg.route.gtfsId));
         }
       }
     }
@@ -1624,13 +1625,14 @@ const App = () => {
         {showTripPlanner && (
           <TripPlanner
             onClose={() => setShowTripPlanner(false)}
-            onPlanTrip={(fromStop, _toStop, route, plan) => {
+            onPlanTrip={(_fromStop, _toStop, route, plan) => {
               if (plan) {
                 setActiveTripPlan(plan);
+                clearRouteSelection(null);
+              } else {
+                const firstBusRoute = route;
+                if (firstBusRoute) handleActivateRoute(firstBusRoute);
               }
-              const firstBusRoute = route ?? plan?.legs.find((leg) => leg.mode === 'bus' && leg.route)?.route;
-              if (firstBusRoute) handleActivateRoute(firstBusRoute);
-              useLocationStore.getState().flyToLocation(fromStop.lat, fromStop.lon, 15);
               setShowTripPlanner(false);
             }}
           />

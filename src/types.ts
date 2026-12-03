@@ -142,6 +142,8 @@ export interface Stop {
   headsigns?: string[];
   /** Maps route gtfsId to GTFS direction IDs (0 or 1) served at this stop */
   routeDirections?: Record<string, number[]>;
+  /** Optional VinBus ETA station ID when different from gtfsId */
+  etaStationId?: number | string | null;
 }
 
 // Upcoming departure at a stop (from Digitransit stoptimes API)

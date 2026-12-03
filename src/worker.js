@@ -217,12 +217,15 @@ export default {
       let stationId = url.searchParams.get('stationId');
       const gtfsId = url.searchParams.get('gtfsId');
 
-      // If gtfsId provided, look up the stop and get its etaStationId
+      // If gtfsId provided without stationId, use numeric gtfsId directly or look up etaStationId
       if (!stationId && gtfsId) {
-        const stops = await getStops(region, env, ctx);
-        const stop = stops.find(s => s.gtfsId === gtfsId);
-        if (stop?.etaStationId) {
-          stationId = String(stop.etaStationId);
+        const stripped = gtfsId.replace(/^TB:/, '');
+        if (/^\d+$/.test(stripped)) {
+          stationId = stripped;
+        } else {
+          const stops = await getStops(region, env, ctx);
+          const stop = stops.find(s => s.gtfsId === gtfsId);
+          stationId = stop?.etaStationId ? String(stop.etaStationId) : stripped;
         }
       }
 
@@ -237,8 +240,11 @@ export default {
           method: 'GET',
           headers: { 'Accept': 'application/json', 'Referer': 'https://maps.vinbus.vn/', 'Origin': 'https://maps.vinbus.vn', 'X-Requested-With': 'XMLHttpRequest' },
         });
+        if (res.status === 404 || res.status === 204) {
+          return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS_HEADERS } });
+        }
         const text = await res.text();
-        return new Response(text, { status: res.status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...CORS_HEADERS } });
+        return new Response(text || '[]', { status: res.status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...CORS_HEADERS } });
       } catch (error) {
         return new Response(JSON.stringify({ error: error.message }), { status: 502, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } });
       }

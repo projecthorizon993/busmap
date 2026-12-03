@@ -53,6 +53,22 @@ const findNearestPointIndex = (
   return { index: bestIdx, distance: bestDist };
 };
 
+const findRoutePatterns = (
+  routeId: string | undefined,
+  routePatternsByRouteId: Map<string, RoutePattern[]>,
+): RoutePattern[] | undefined => {
+  if (!routeId) return undefined;
+  const direct = routePatternsByRouteId.get(routeId);
+  if (direct && direct.length > 0) return direct;
+  const stripped = routeId.replace(/^TB:/, '');
+  const byStripped = routePatternsByRouteId.get(stripped);
+  if (byStripped && byStripped.length > 0) return byStripped;
+  const prefixed = `TB:${stripped}`;
+  const byPrefixed = routePatternsByRouteId.get(prefixed);
+  if (byPrefixed && byPrefixed.length > 0) return byPrefixed;
+  return undefined;
+};
+
 export const sliceBusLegCoordinates = (
   leg: TripLeg,
   patterns: RoutePattern[] | undefined,
@@ -71,16 +87,22 @@ export const sliceBusLegCoordinates = (
     if (pattern.geometry.length < 2) continue;
     const start = findNearestPointIndex(pattern.geometry, leg.fromStop.lat, leg.fromStop.lon);
     const end = findNearestPointIndex(pattern.geometry, leg.toStop.lat, leg.toStop.lon);
-    // Prefer patterns where start precedes end along the polyline
-    const orderPenalty = start.index <= end.index ? 0 : 250;
+    const first = pattern.geometry[0];
+    const last = pattern.geometry[pattern.geometry.length - 1];
+    const isLoop = haversineDistance(first.lat, first.lon, last.lat, last.lon) <= 500;
+    const orderPenalty = start.index <= end.index ? 0 : 10;
     const score = start.distance + end.distance + orderPenalty;
 
     if (score < bestScore) {
       bestScore = score;
-      const lo = Math.min(start.index, end.index);
-      const hi = Math.max(start.index, end.index);
-      const sliced = pattern.geometry.slice(lo, hi + 1);
-      if (start.index > end.index) sliced.reverse();
+      let sliced: Array<{ lat: number; lon: number }>;
+      if (start.index <= end.index) {
+        sliced = pattern.geometry.slice(start.index, end.index + 1);
+      } else if (isLoop) {
+        sliced = [...pattern.geometry.slice(start.index), ...pattern.geometry.slice(0, end.index + 1)];
+      } else {
+        sliced = pattern.geometry.slice(end.index, start.index + 1).reverse();
+      }
 
       const coords: Array<[number, number]> = sliced.map((p) => [p.lon, p.lat]);
       if (coords.length > 0 && start.distance > 30) {
@@ -135,7 +157,7 @@ export const buildTripMapGeometry = (
         geometry: { type: 'LineString', coordinates: coords },
       });
     } else {
-      const patterns = leg.route ? routePatternsByRouteId.get(leg.route.gtfsId) : undefined;
+      const patterns = findRoutePatterns(leg.route?.gtfsId, routePatternsByRouteId);
       const coords = sliceBusLegCoordinates(leg, patterns);
       coords.forEach(([lon, lat]) => includeCoord(lon, lat));
       const modeKey = (leg.route?.mode ?? 'bus') as keyof typeof TRANSPORT_COLORS;

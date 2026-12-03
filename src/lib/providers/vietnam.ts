@@ -96,10 +96,13 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 
 const getJson = async (url: string, retries = 4): Promise<unknown> => {
   let lastError: Error | null = null;
+  const headers = PROXY_BASE && url.startsWith(PROXY_BASE)
+    ? { Accept: 'application/json' }
+    : requestHeaders;
   for (let attempt = 0; attempt <= retries; attempt++) {
     const response = await fetch(url, {
       method: 'GET',
-      headers: requestHeaders,
+      headers,
     });
 
     if (response.ok) {
@@ -330,8 +333,8 @@ export const vietnamProvider: TransitProvider = {
 
   fetchStopTimetable: async (stopId: string): Promise<StopTimetableResult> => {
     const regionCode = getActiveRegionCode();
-    // Pass gtfsId to worker which maps to ETA stationId via etaStationId field
-    const payload = await getJson(`${PROXY_BASE}/api/eta?regionCode=${encodeURIComponent(regionCode)}&gtfsId=${encodeURIComponent(stopId)}&group=1&isInternalStation=0`);
+    const cleanId = stopId.replace(/^TB:/, '');
+    const payload = await getJson(`${PROXY_BASE}/api/eta?regionCode=${encodeURIComponent(regionCode)}&stationId=${encodeURIComponent(cleanId)}&gtfsId=${encodeURIComponent(stopId)}&group=1&isInternalStation=0`);
     const routes = Array.isArray(payload) ? payload : [];
     const nowSec = Math.floor(Date.now() / 1000);
     const midnight = nowSec - (nowSec % 86400);

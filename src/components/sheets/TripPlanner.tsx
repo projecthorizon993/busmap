@@ -43,13 +43,13 @@ const TripPlannerComponent = memo(({ onClose, onPlanTrip }: TripPlannerProps) =>
   const [plans, setPlans] = useState<TripPlan[]>([]);
   const [isCalculating, setIsCalculating] = useState(false);
 
-  // Search stops - deduplicate by physical location (name + coords rounded)
+  // Search stops - deduplicate by physical location and prioritize stops near the current map center
   const searchStops = useCallback((query: string) => {
     if (!allStops || !query.trim()) return [];
     const q = query.toLowerCase().trim();
     const matches = allStops
       .filter(s => s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q));
-    
+
     // Deduplicate by physical location (name + rounded coordinates)
     const seen = new Map<string, Stop>();
     for (const stop of matches) {
@@ -60,7 +60,14 @@ const TripPlannerComponent = memo(({ onClose, onPlanTrip }: TripPlannerProps) =>
         seen.set(key, stop);
       }
     }
-    return Array.from(seen.values()).slice(0, 10);
+
+    const { latitude, longitude } = useLocationStore.getState().viewport;
+    return Array.from(seen.values())
+      .sort((a, b) =>
+        haversineDistance(latitude, longitude, a.lat, a.lon) -
+        haversineDistance(latitude, longitude, b.lat, b.lon),
+      )
+      .slice(0, 10);
   }, [allStops]);
 
   const fromResults = useMemo(() => searchStops(fromQuery), [fromQuery, searchStops]);

@@ -112,7 +112,8 @@ DepartureCard.displayName = 'DepartureCard';
 
 const StopDetailsComponent = ({ stop, onBack, onDepartureClick, onReCenter, onRouteActivate, backTitle = 'Back to stops' }: StopDetailsProps) => {
   const setStopDirections = useStopStore((state) => state.setStopDirections);
-  const { data: timetable, isLoading, isError, refetch, dataUpdatedAt, fetchStatus } = useStopTimetable(stop.gtfsId);
+  const etaStopId = stop.etaStationId ? String(stop.etaStationId) : stop.gtfsId;
+  const { data: timetable, isLoading, isError, refetch, dataUpdatedAt, fetchStatus } = useStopTimetable(etaStopId);
   const now = useNow(1000);
   const updatesUnavailable = isError || fetchStatus === 'paused' || now - dataUpdatedAt > 90_000;
   const departures = timetable?.departures;

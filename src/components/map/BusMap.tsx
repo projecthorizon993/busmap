@@ -1269,13 +1269,13 @@ const BusMapComponent = ({ patterns, onVehicleClick, nearbyRadius, selectedVehic
     if (selectedRouteId && patterns) setHasMovedFromRoute(false);
   }
   useEffect(() => {
-    if (!selectedRouteId || !patterns) return;
+    if (!selectedRouteId || !patterns || activeTripPlan) return;
 
     const routePatterns = patterns.get(selectedRouteId);
     if (routePatterns && routePatterns.length > 0) {
       fitRouteBounds(routePatterns);
     }
-  }, [selectedRouteId, patterns, fitRouteBounds]);
+  }, [selectedRouteId, patterns, fitRouteBounds, activeTripPlan]);
 
   // Re-follow selected vehicle (triggered from the sheet detail view)
   const handleReFollowVehicle = useCallback(() => {
