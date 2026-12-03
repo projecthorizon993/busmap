@@ -25,6 +25,7 @@ import {
   useLocationStore,
   useVehicleStore,
   useStopStore,
+  useSubscribedStopStore,
   requestUserLocation,
   watchUserLocation,
 } from '@/stores';
@@ -35,6 +36,7 @@ import { getProvider } from '@/lib/provider';
 import { VinBusHttpClient } from '@/lib/vinbus/client';
 import { StationService } from '@/lib/vinbus/stationService';
 import type { RegionCode } from '@/lib/vinbus/models';
+import { parseBusETAList, estimatesToTrackedVehicles, type BusETAEstimate } from '@/lib/vinbus/busPositionEstimator';
 import { initLogger, downloadLogs } from '@/lib/vinbus/logger';
 import type { Route, TrackedVehicle, BoundingBox, SubscribedRoute, Stop, StopDeparture, StopRoute } from '@/types';
 import { TRANSPORT_COLORS } from '@/types';
@@ -318,6 +320,7 @@ const App = () => {
 
   // Stops store
   const { selectedStop, selectedStopRouteIds, selectStop, clearSelectedStop } = useStopStore();
+  const subscribedStops = useSubscribedStopStore((state) => state.subscribedStops);
 
   // Temporary MQTT subscriptions for activated (not permanently subscribed) routes
   const tempMqttRouteIds = useRef(new Set<string>());
@@ -1078,6 +1081,92 @@ const App = () => {
     return Array.from(ids);
   }, [subscribedRoutes, selectedVehicleRouteId, selectedRouteId, selectedStopRouteIds, nearbyRouteIds, activeTripPlan]);
   const { data: patterns } = useRoutePatterns(routeIds);
+  const patternsRef = useRef(patterns);
+  useEffect(() => {
+    patternsRef.current = patterns;
+  }, [patterns]);
+
+  // VinBus live vehicle tracking: poll bounded target stops every 15s and sync into vehicleStore
+  const vinbusTargetStops = useMemo(() => {
+    if (provider.id !== 'vietnam') return [];
+    const byId = new Map<string, { gtfsId: string; etaStationId?: string | number | null; name: string; lat: number; lon: number }>();
+    const addStop = (s: { gtfsId: string; etaStationId?: string | number | null; name: string; lat: number; lon: number } | null | undefined) => {
+      if (!s || byId.size >= 6) return;
+      if (!byId.has(s.gtfsId)) byId.set(s.gtfsId, s);
+    };
+    addStop(selectedStop);
+    if (activeTripPlan) {
+      for (const leg of activeTripPlan.legs) {
+        if (leg.mode === 'bus') {
+          addStop(leg.fromStop);
+          addStop(leg.toStop);
+        }
+      }
+    }
+    for (const s of subscribedStops) addStop(s);
+    if (byId.size < 6) {
+      for (const s of nearbyStopsWithinRadius) addStop(s);
+    }
+    if (byId.size < 6) {
+      for (const s of vinbusStations) addStop(s);
+    }
+    return Array.from(byId.values());
+  }, [provider.id, selectedStop, activeTripPlan, subscribedStops, nearbyStopsWithinRadius, vinbusStations]);
+
+  useEffect(() => {
+    if (provider.id !== 'vietnam' || vinbusTargetStops.length === 0) return;
+
+    let cancelled = false;
+    const regionCode = (detectedRegion || (import.meta.env.VITE_VINBUS_DEFAULT_REGION ?? 'hn')) as RegionCode;
+
+    const pollVinbusVehicles = async () => {
+      const currentPatterns = patternsRef.current;
+      const results = await Promise.allSettled(
+        vinbusTargetStops.map(async (station) => {
+          const stationId = station.etaStationId ? String(station.etaStationId) : station.gtfsId;
+          const raw = await stationService.getEstimatedArrivals(stationId, regionCode, 1, 0);
+          if (!Array.isArray(raw)) return [];
+          const stationEstimates: BusETAEstimate[] = [];
+          for (const item of raw) {
+            if (typeof item !== 'object' || item === null) continue;
+            const rec = item as Record<string, unknown>;
+            const rawRouteId = rec.routeId ?? rec.id;
+            const routeKey = rawRouteId !== undefined && rawRouteId !== null ? String(rawRouteId) : '';
+            const routePatterns = routeKey
+              ? (currentPatterns?.get(prefixRouteId(routeKey)) ?? currentPatterns?.get(routeKey))
+              : undefined;
+            const routeGeometry = routePatterns?.find((p) => p.geometry && p.geometry.length > 0)?.geometry ?? [];
+            stationEstimates.push(
+              ...parseBusETAList([item], routeGeometry, station.lat, station.lon, station.name),
+            );
+          }
+          return stationEstimates;
+        }),
+      );
+
+      if (cancelled) return;
+      const allEstimates: BusETAEstimate[] = [];
+      let anySucceeded = false;
+      for (const res of results) {
+        if (res.status === 'fulfilled') {
+          anySucceeded = true;
+          allEstimates.push(...res.value);
+        }
+      }
+      if (anySucceeded) {
+        const tracked = estimatesToTrackedVehicles(allEstimates);
+        useVehicleStore.getState().replaceVehicles(tracked);
+        useVehicleStore.getState().setConnectionStatus('connected');
+      }
+    };
+
+    void pollVinbusVehicles();
+    const interval = setInterval(pollVinbusVehicles, 15_000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [provider.id, vinbusTargetStops, stationService, detectedRegion]);
 
   const selectedRoute = useMemo(
     () => findSelectedRoute(selectedRouteId, subscribedRoutes, stopsForSearch, vehicles, activatedRoute),

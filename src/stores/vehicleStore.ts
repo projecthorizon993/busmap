@@ -92,6 +92,7 @@ interface VehicleState {
   // Actions
   updateVehicle: (vehicle: TrackedVehicle) => void;
   updateVehicles: (vehicles: TrackedVehicle[]) => void;
+  replaceVehicles: (vehicles: TrackedVehicle[]) => void;
   removeVehicle: (vehicleId: string) => void;
   removeStaleVehicles: () => void;
   clearVehicles: () => void;
@@ -143,6 +144,21 @@ const createVehicleStore = () => create<VehicleState>((set, get) => ({
       for (const vehicle of vehicleBatch) {
         const existing = vehicles.get(vehicle.vehicleId);
         if (existing && vehicle.timestamp.getTime() < existing.timestamp.getTime()) continue;
+        processVehicleUpdate(vehicle, existing, now);
+        vehicles.set(vehicle.vehicleId, vehicle);
+      }
+
+      return { vehicles, messageCount: state.messageCount + vehicleBatch.length };
+    });
+  },
+
+  replaceVehicles: (vehicleBatch) => {
+    set((state) => {
+      const vehicles = new Map<string, TrackedVehicle>();
+      const now = Date.now();
+
+      for (const vehicle of vehicleBatch) {
+        const existing = state.vehicles.get(vehicle.vehicleId);
         processVehicleUpdate(vehicle, existing, now);
         vehicles.set(vehicle.vehicleId, vehicle);
       }
