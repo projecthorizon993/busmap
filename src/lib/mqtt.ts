@@ -153,6 +153,7 @@ class MqttService {
   }
 
   disconnect() {
+    if (!getProvider().mqttBroker) return;
     if (this.client) {
       this.connectPromise = null;
       this.subscriptions.clear();
@@ -192,6 +193,7 @@ class MqttService {
   }
 
   subscribeToRoute(routeId: string) {
+    if (!getProvider().mqttBroker) return;
     // Strip the provider prefix for use in the MQTT topic (e.g. HSL:2551 -> 2551)
     const shortRouteId = stripRouteIdPrefix(routeId);
     const { mqttTopicPrefix } = getProvider();
@@ -213,6 +215,7 @@ class MqttService {
   }
 
   unsubscribeFromRoute(routeId: string) {
+    if (!getProvider().mqttBroker) return;
     const shortRouteId = stripRouteIdPrefix(routeId);
     const { mqttTopicPrefix } = getProvider();
     const topic = `${mqttTopicPrefix}/+/+/+/${shortRouteId}/+/+/+/+/+/#`;
@@ -350,6 +353,7 @@ class MqttService {
    * Clear nearby mode configuration, including any pending config.
    */
   clearNearby() {
+    if (!getProvider().mqttBroker) return;
     this.pendingNearbyConfig = null;
     this.unsubscribeFromNearbyArea();
     this.setNearbyFilter(null, 0);
@@ -475,6 +479,7 @@ class MqttService {
   }
 
   isConnected(): boolean {
+    if (!getProvider().mqttBroker) return false;
     return this.client?.connected ?? false;
   }
 

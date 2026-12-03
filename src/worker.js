@@ -163,6 +163,49 @@ async function getStops(region, env, ctx) {
   return stops;
 }
 
+async function fetchStationEtaRaw(region, stationId, group, isInternalStation, env) {
+  const cache = caches.default;
+  const cacheKey = new Request(
+    `https://busmap-cache/api/eta?region=${encodeURIComponent(region)}&stationId=${encodeURIComponent(stationId)}&group=${encodeURIComponent(group)}&isInternal=${encodeURIComponent(isInternalStation)}`
+  );
+  const cached = await cache.match(cacheKey);
+  if (cached) return { text: await cached.text(), status: cached.status, contentType: cached.headers.get('Content-Type') || 'text/plain; charset=utf-8' };
+
+  const vinbusPath = `/client/station/estimate_bus_to_station?regionCode=${encodeURIComponent(region)}&stationId=${encodeURIComponent(stationId)}&group=${encodeURIComponent(group)}&isInternalStation=${encodeURIComponent(isInternalStation)}`;
+  const vinbusUrl = new URL(`${env.VINBUS_API_BASE}${vinbusPath}`);
+  const res = await fetch(vinbusUrl.toString(), {
+    method: 'GET',
+    headers: { 'Accept': 'application/json', 'Referer': 'https://maps.vinbus.vn/', 'Origin': 'https://maps.vinbus.vn', 'X-Requested-With': 'XMLHttpRequest' },
+  });
+  if (res.status === 404 || res.status === 204) {
+    const emptyRes = new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=15', ...CORS_HEADERS } });
+    await cache.put(cacheKey, emptyRes.clone());
+    return { text: '[]', status: 200, contentType: 'application/json' };
+  }
+  const text = (await res.text()) || '[]';
+  const contentType = 'text/plain; charset=utf-8';
+  if (res.ok) {
+    const toCache = new Response(text, { status: res.status, headers: { 'Content-Type': contentType, 'Cache-Control': 'public, max-age=15', ...CORS_HEADERS } });
+    await cache.put(cacheKey, toCache);
+  }
+  return { text, status: res.status, contentType };
+}
+
+async function decodeEtaPayload(text, env) {
+  if (!text || text === '[]') return [];
+  try {
+    const decoded = await decryptMessage(text, env.VITE_VIETNAM_DECRYPT_KEY || 'ViNbus2o21#K3(y)th3BUSNiElectric');
+    return Array.isArray(decoded) ? decoded : [];
+  } catch {
+    try {
+      const parsed = JSON.parse(text);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+}
+
 // Keep aggregation helpers but expose a batched endpoint to avoid
 // Cloudflare's 50-subrequest limit.
 export default {
@@ -233,24 +276,51 @@ export default {
         return new Response(JSON.stringify({ error: 'stationId or gtfsId required' }), { status: 400, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } });
       }
 
-      const vinbusPath = `/client/station/estimate_bus_to_station?regionCode=${encodeURIComponent(region)}&stationId=${encodeURIComponent(stationId)}&group=${encodeURIComponent(url.searchParams.get('group') || '1')}&isInternalStation=${encodeURIComponent(url.searchParams.get('isInternalStation') || '0')}`;
-      const vinbusUrl = new URL(`${env.VINBUS_API_BASE}${vinbusPath}`);
+      const group = url.searchParams.get('group') || '1';
+      const isInternalStation = url.searchParams.get('isInternalStation') || '0';
       try {
-        const res = await fetch(vinbusUrl.toString(), {
-          method: 'GET',
-          headers: { 'Accept': 'application/json', 'Referer': 'https://maps.vinbus.vn/', 'Origin': 'https://maps.vinbus.vn', 'X-Requested-With': 'XMLHttpRequest' },
-        });
-        if (res.status === 404 || res.status === 204) {
-          return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS_HEADERS } });
-        }
-        const text = await res.text();
-        return new Response(text || '[]', { status: res.status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...CORS_HEADERS } });
+        const { text, status, contentType } = await fetchStationEtaRaw(region, stationId, group, isInternalStation, env);
+        return new Response(text, { status, headers: { 'Content-Type': contentType, 'Cache-Control': 'public, max-age=15', ...CORS_HEADERS } });
       } catch (error) {
         return new Response(JSON.stringify({ error: error.message }), { status: 502, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } });
       }
     }
 
+    if (path === '/api/eta-batch') {
+      const rawIds = (url.searchParams.get('stationIds') || '')
+        .split(',')
+        .map((id) => id.trim().replace(/^TB:/, ''))
+        .filter(Boolean)
+        .slice(0, 5);
+      const group = url.searchParams.get('group') || '1';
+      const isInternalStation = url.searchParams.get('isInternalStation') || '0';
+
+      const results = {};
+      await Promise.all(rawIds.map(async (stationId) => {
+        try {
+          const { text, status } = await fetchStationEtaRaw(region, stationId, group, isInternalStation, env);
+          results[stationId] = status >= 200 && status < 300 ? await decodeEtaPayload(text, env) : [];
+        } catch {
+          results[stationId] = [];
+        }
+      }));
+
+      return new Response(JSON.stringify({ results }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=15', ...CORS_HEADERS },
+      });
+    }
+
     // Default raw proxy
+    const isRouteDetail = path === '/client/route/detail';
+    const proxyMaxAge = isRouteDetail ? 86400 : 300;
+    const cache = isRouteDetail ? caches.default : null;
+    const proxyCacheKey = cache ? new Request(`https://busmap-cache${path}?${url.searchParams.toString()}`) : null;
+    if (cache && proxyCacheKey) {
+      const cached = await cache.match(proxyCacheKey);
+      if (cached) return cached;
+    }
+
     const vinbusUrl = new URL(`${env.VINBUS_API_BASE}${path}`);
     url.searchParams.forEach((v, k) => vinbusUrl.searchParams.set(k, v));
     try {
@@ -259,10 +329,14 @@ export default {
         headers: { 'Accept': 'application/json', 'Referer': 'https://maps.vinbus.vn/', 'Origin': 'https://maps.vinbus.vn', 'X-Requested-With': 'XMLHttpRequest' },
       });
       const responseText = await response.text();
-      return new Response(responseText, {
+      const out = new Response(responseText, {
         status: response.status,
-        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Cache-Control': 'public, max-age=300' },
+        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Cache-Control': `public, max-age=${proxyMaxAge}` },
       });
+      if (cache && proxyCacheKey && response.ok) {
+        await cache.put(proxyCacheKey, out.clone());
+      }
+      return out;
     } catch (error) {
       return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
     }
