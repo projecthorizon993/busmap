@@ -207,7 +207,7 @@ const vehicleMarkerStyle: SymbolLayerSpecification = {
     'symbol-sort-key': ['get', 'sortKey'],
     // Route label stays upright regardless of icon heading rotation
     'text-field': ['get', 'routeShortName'],
-    'text-font': ['literal', ['Open Sans Bold', 'Arial Unicode MS Bold']],
+    'text-font': ['literal', ['Montserrat SemiBold', 'Open Sans Bold', 'Noto Sans Regular', 'Noto Sans CJK JP Regular']],
     'text-size': ['get', 'textSize'],
     'text-rotation-alignment': 'viewport',
     'text-allow-overlap': true,
@@ -228,7 +228,7 @@ const vehicleTerminusStyle: SymbolLayerSpecification = {
   source: 'vehicle-terminus',
   layout: {
     'text-field': ['get', 'terminusLabel'],
-    'text-font': ['literal', ['Open Sans Semibold', 'Arial Unicode MS Regular']],
+    'text-font': ['literal', ['Montserrat Medium', 'Open Sans Regular', 'Noto Sans Regular', 'Noto Sans CJK JP Regular']],
     'text-size': ['get', 'terminusTextSize'],
     'text-anchor': 'top',
     'text-radial-offset': ['get', 'terminusOffsetEm'],

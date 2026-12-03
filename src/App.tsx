@@ -437,15 +437,19 @@ const App = () => {
     }
   }, [theme]);
 
+  const provider = useMemo(() => getProvider(), []);
+
   // Initialize cache: populate localStorage from CacheStorage for prefetched data
   useEffect(() => {
     getCachedRoutes().catch(console.error);
     getCachedStops().catch(console.error);
   }, []);
 
-  // Connect to MQTT on mount
+  // Connect to MQTT on mount (when provider has an MQTT broker)
   useEffect(() => {
-    mqttService.connect().catch(console.error);
+    if (provider.mqttBroker) {
+      mqttService.connect().catch(console.error);
+    }
     watchUserLocation();
 
     let userInteracted = false;
@@ -476,18 +480,19 @@ const App = () => {
       // preserves the useRef tracking (nearbyMqttRouteIds, tempMqttRouteIds).
       // That mismatch causes the nearby-routes effect to see no diff and skip
       // re-subscribing, losing all nearby vehicles.
-      if (!import.meta.hot) {
+      if (!import.meta.hot && provider.mqttBroker) {
         mqttService.disconnect();
       }
     };
-  }, [flyToUserLocation]);
+  }, [flyToUserLocation, provider.mqttBroker]);
 
   // Subscribe to saved routes
   useEffect(() => {
+    if (!provider.mqttBroker) return;
     for (const route of subscribedRoutes) {
       mqttService.subscribeToRoute(route.gtfsId);
     }
-  }, [subscribedRoutes]);
+  }, [subscribedRoutes, provider.mqttBroker]);
 
   // Handle nearby mode - additive, shows vehicles near user location
   const markNearbyVehiclesForExit = useVehicleStore((state) => state.markNearbyVehiclesForExit);
@@ -495,11 +500,13 @@ const App = () => {
 
   useEffect(() => {
     if (!showNearby) {
-      mqttService.clearNearby();
+      if (provider.mqttBroker) mqttService.clearNearby();
       // Animate out all nearby-only vehicles
       clearNearbyVehicles();
       return;
     }
+
+    if (!provider.mqttBroker) return;
 
     if (!stableCoords) {
       // Request location if we don't have it
@@ -526,7 +533,7 @@ const App = () => {
     // Use atomic configureNearby to handle connection timing - if MQTT isn't
     // connected yet, it will store the config and apply it when connected
     mqttService.configureNearby(bounds, stableCoords, debouncedRadius);
-  }, [showNearby, stableCoords, debouncedRadius, markNearbyVehiclesForExit, clearNearbyVehicles]);
+  }, [showNearby, stableCoords, debouncedRadius, markNearbyVehiclesForExit, clearNearbyVehicles, provider.mqttBroker]);
 
   // Auto-zoom to user's current GNSS location on mount (once, before any interaction)
   const userLocationZoomedRef = useRef(false);
@@ -562,7 +569,6 @@ const App = () => {
     gtfsId: string; name: string; lat: number; lon: number;
     vehicleMode: 'bus'; routes: StopRoute[]; code: string;
   }>>([]);
-  const provider = useMemo(() => getProvider(), []);
 
   const nowMinute = useNow(60_000);
   const rushHour = useMemo(() => {
@@ -627,8 +633,8 @@ const App = () => {
     }) => {
       setEtaNotification(notification);
 
-      // Vibrate the device (two short pulses) if supported
-      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      // Vibrate the device (two short pulses) if supported and user has interacted
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function' && navigator.userActivation?.hasBeenActive) {
         navigator.vibrate([100, 50, 100]);
       }
     },
@@ -1038,6 +1044,7 @@ const App = () => {
 
   // Subscribe to MQTT for nearby routes when they change
   useEffect(() => {
+    if (!provider.mqttBroker) return;
     const permanentIds = new Set(subscribedRoutes.map((r) => r.gtfsId));
     const newIds = new Set(nearbyRouteIds);
 
@@ -1058,7 +1065,7 @@ const App = () => {
     }
 
     nearbyMqttRouteIds.current = newIds;
-  }, [nearbyRouteIds, subscribedRoutes]);
+  }, [nearbyRouteIds, subscribedRoutes, provider.mqttBroker]);
 
   const routeIds = useMemo(() => {
     const ids = new Set(subscribedRoutes.map((r) => r.gtfsId));

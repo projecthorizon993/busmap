@@ -69,10 +69,9 @@ class MqttService {
       return this.connectPromise;
     }
 
-    // No MQTT broker configured (e.g. a REST-only provider) — stay disconnected.
+    // No MQTT broker configured (e.g. a REST-only provider) — no-op cleanly.
     if (!getProvider().mqttBroker) {
       this.connectPromise = null;
-      useVehicleStore.getState().setConnectionStatus('disconnected');
       return Promise.resolve();
     }
 
@@ -170,6 +169,7 @@ class MqttService {
   }
 
   private reconnectNow(reason: string) {
+    if (!getProvider().mqttBroker) return;
     console.log(`MQTT reconnecting immediately (${reason})`);
     this.reconnectAttempts = 0;
     this.connectPromise = null;
@@ -333,6 +333,7 @@ class MqttService {
    * This fixes the race condition where nearby mode is enabled before MQTT connects.
    */
   configureNearby(bounds: BoundingBox, center: { lat: number; lng: number }, radius: number) {
+    if (!getProvider().mqttBroker) return;
     if (!this.client?.connected) {
       // Store config to apply when connection is established
       this.pendingNearbyConfig = { bounds, center, radius };
@@ -482,13 +483,14 @@ class MqttService {
   }
 
   pause() {
-    if (this.isPaused) return;
+    if (!getProvider().mqttBroker || this.isPaused) return;
     this.isPaused = true;
     this.pausedAt = Date.now();
     console.log('MQTT paused (tab hidden)');
   }
 
   resume() {
+    if (!getProvider().mqttBroker) return;
     const pausedFor = this.pausedAt ? Date.now() - this.pausedAt : 0;
     const wasPaused = this.isPaused;
 
@@ -540,6 +542,7 @@ if (typeof document !== 'undefined') {
   }
 
   const visibilityHandler = () => {
+    if (!getProvider().mqttBroker) return;
     if (document.hidden) {
       mqttService.pause();
     } else {
@@ -548,6 +551,7 @@ if (typeof document !== 'undefined') {
   };
 
   const windowResumeHandler = () => {
+    if (!getProvider().mqttBroker) return;
     if (!document.hidden) {
       mqttService.resume();
     }
