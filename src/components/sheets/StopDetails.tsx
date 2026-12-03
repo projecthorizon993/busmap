@@ -66,13 +66,13 @@ const DepartureCard = memo(({ departure, onClick, vehicleOnMap, countdown, now, 
     <button
       type="button"
       disabled={isCanceled || !vehicleOnMap}
-      className={`w-full text-left bg-white/60 dark:bg-gray-800/60 backdrop-blur-sm border border-white/50 dark:border-gray-700/40 rounded-2xl p-2 min-[425px]:p-3 enabled:hover:bg-white/80 dark:enabled:hover:bg-gray-700/80 disabled:cursor-default focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-primary-500 shadow-glass transition-all duration-150 ${isCanceled ? 'opacity-50' : ''}`}
+      className={`w-full text-left bg-white/65 dark:bg-gray-800/60 backdrop-blur-md border border-white/60 dark:border-gray-700/50 rounded-2xl p-2.5 min-[425px]:p-3 enabled:hover:bg-white/85 dark:enabled:hover:bg-gray-800/80 active:scale-[0.99] disabled:cursor-default focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-emerald-500 shadow-glass transition-all duration-150 ${isCanceled ? 'opacity-50' : ''}`}
       onClick={onClick}
     >
       <div className="flex items-center gap-3">
         {/* Route badge */}
         <div
-          className="w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold text-sm shrink-0"
+          className="w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold text-sm shrink-0 shadow-xs"
           style={{ backgroundColor: color }}
         >
           {departure.routeShortName}
@@ -80,11 +80,11 @@ const DepartureCard = memo(({ departure, onClick, vehicleOnMap, countdown, now, 
 
         {/* Info */}
         <div className="flex-1 min-w-0">
-          <div className="text-sm font-medium text-gray-900 dark:text-white leading-snug">
+          <div className="text-sm font-semibold text-gray-900 dark:text-white leading-snug">
             {departure.headsign || departure.routeLongName}
           </div>
           {!isCanceled && (
-            <div className={`mt-0.5 text-[11px] ${vehicleOnMap ? 'text-primary-600 dark:text-primary-400' : 'text-gray-500 dark:text-gray-400'}`}>
+            <div className={`mt-0.5 text-[11px] ${vehicleOnMap ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-gray-500 dark:text-gray-400'}`}>
               {vehicleOnMap ? 'View vehicle →' : 'Vehicle not tracking yet'}
             </div>
           )}
@@ -92,10 +92,13 @@ const DepartureCard = memo(({ departure, onClick, vehicleOnMap, countdown, now, 
 
         {/* Time */}
         <div className="shrink-0 text-right">
-          <div className={`text-sm font-semibold tabular-nums ${countdownLabel ? countdownClass : 'text-gray-900 dark:text-white'}`}>
-            {isCanceled ? 'Canceled' : countdownLabel ? `≈ ${countdownLabel}` : minutesUntil < 0 ? `${Math.abs(minutesUntil)} min ago` : minutesUntil === 0 ? 'Due now' : `In ${minutesUntil} min`}
+          <div className={`inline-flex items-center gap-1.5 text-sm font-semibold tabular-nums ${countdownLabel ? countdownClass : 'text-gray-900 dark:text-white'}`}>
+            {(departure.realtime || hasCountdown) && !isCanceled && (
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            )}
+            <span>{isCanceled ? 'Canceled' : countdownLabel ? `≈ ${countdownLabel}` : minutesUntil < 0 ? `${Math.abs(minutesUntil)} min ago` : minutesUntil === 0 ? 'Due now' : `In ${minutesUntil} min`}</span>
           </div>
-          <div className="text-[11px] text-gray-500 dark:text-gray-400">
+          <div className="text-[11px] text-gray-500 dark:text-gray-400 tabular-nums">
             {formatDepartureTime(departure.serviceDay, hasCountdown ? (now / 1000 - departure.serviceDay + countdown.etaMinutes! * 60) : departure.realtimeDeparture)}
             {!isCanceled && ` · ${updatesUnavailable ? 'Saved' : departure.realtime ? 'Live' : hasCountdown ? 'Estimated' : 'Scheduled'}`}
           </div>
@@ -210,11 +213,11 @@ const StopDetailsComponent = ({ stop, onBack, onDepartureClick, onReCenter, onRo
   ), [sortedDepartures, vehiclesMap, stop.lat, stop.lon]);
 
   return (
-    <div className="min-w-0 overflow-hidden">
+    <div className="min-w-0 overflow-hidden space-y-3 px-0.5">
       <DetailBackButton label={backTitle} onClick={onBack} />
-      <div className="mb-4 space-y-3">
+      <div className="rounded-2xl bg-white/65 dark:bg-gray-800/60 backdrop-blur-md border border-white/60 dark:border-gray-700/50 p-3.5 shadow-glass space-y-3">
         <DetailHeader
-          badge={<span className="flex h-11 w-11 items-center justify-center rounded-xl" style={{ backgroundColor: color + '18' }}><StopIcon mode={stop.vehicleMode} /></span>}
+          badge={<span className="flex h-11 w-11 items-center justify-center rounded-xl shadow-xs" style={{ backgroundColor: color + '18', border: `1.5px solid ${color}60` }}><StopIcon mode={stop.vehicleMode} /></span>}
           title={stop.name}
           subtitle={<><span className="capitalize">{stop.vehicleMode}{stop.code ? ' · ' + stop.code : ''}</span><DistanceFromYou lat={stop.lat} lon={stop.lon} /></>}
         />
@@ -226,7 +229,7 @@ const StopDetailsComponent = ({ stop, onBack, onDepartureClick, onReCenter, onRo
           {onReCenter && <button onClick={onReCenter} className={detailActionClass}>Show stop on map</button>}
         </div>
       </div>
-      <h3 className="mb-2 text-sm font-semibold text-gray-900 dark:text-white">Next departures</h3>
+      <h3 className="text-sm font-semibold text-gray-900 dark:text-white px-0.5">Next departures</h3>
       {/* Timetable */}
       {timetable && updatesUnavailable && (
         <div role="status" className="mb-3 rounded-xl bg-amber-50 dark:bg-amber-950 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
@@ -277,8 +280,8 @@ const StopDetailsComponent = ({ stop, onBack, onDepartureClick, onReCenter, onRo
                 </div>
                 {/* Directions */}
                 {Array.from(dirMap.entries()).sort(([a], [b]) => a - b).map(([dirId, deps]) => (
-                  <div key={dirId} className="space-y-1 ml-2 border-l border-gray-200/50 dark:border-gray-700/50 pl-2">
-                    <div className="text-[11px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
+                  <div key={dirId} className="space-y-1.5 ml-2 border-l-2 border-emerald-500/35 dark:border-emerald-400/30 pl-3">
+                    <div className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
                       {dirId === 0 ? '▶ Outbound' : '◀ Inbound'} — {directionLabels[dirId as 0 | 1] || `Direction ${dirId}`}
                     </div>
                     {deps.slice(0, 3).map((dep, depIndex) => {
@@ -309,8 +312,8 @@ const StopDetailsComponent = ({ stop, onBack, onDepartureClick, onReCenter, onRo
         </div>
       )}
       {routeLabels.length > 0 && onRouteActivate && (
-        <details className="mt-4 rounded-xl border border-gray-200 dark:border-gray-800">
-          <summary className="cursor-pointer px-3 py-3 text-sm font-medium text-gray-600 dark:text-gray-300">Routes at this stop · {routeLabels.length}</summary>
+        <details className="mt-4 rounded-2xl bg-white/65 dark:bg-gray-800/60 backdrop-blur-md border border-white/60 dark:border-gray-700/50 shadow-glass">
+          <summary className="cursor-pointer px-3.5 py-3 text-sm font-medium text-gray-700 dark:text-gray-200">Routes at this stop · {routeLabels.length}</summary>
           <div className="px-3 pb-3">
             {termini && <p className="mb-2 text-xs text-gray-500 dark:text-gray-400">Towards {termini}</p>}
             <div className="flex flex-wrap gap-2">

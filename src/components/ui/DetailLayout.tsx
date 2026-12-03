@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useLocationStore } from '@/stores';
 import { haversineDistance } from '@/lib';
 
-export const detailActionClass = 'min-h-11 inline-flex items-center justify-center gap-2 rounded-xl px-3 text-sm font-medium bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-primary-500';
+export const detailActionClass = 'min-h-11 inline-flex items-center justify-center gap-2 rounded-xl px-3.5 text-sm font-medium bg-white/70 dark:bg-gray-800/70 backdrop-blur-sm border border-white/50 dark:border-gray-700/50 text-gray-700 dark:text-gray-200 hover:bg-white/90 dark:hover:bg-gray-700/80 shadow-xs transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-primary-500';
 
 export function DetailHeader({ badge, title, subtitle }: { badge: ReactNode; title: string; subtitle: ReactNode }) {
   return (

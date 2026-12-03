@@ -75,7 +75,7 @@ export const UpdateToast = () => {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 20 }}
-          className="fixed bottom-4 right-4 z-50 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-xl shadow-lg ring-1 ring-gray-200 dark:ring-gray-700 px-4 py-3 flex items-center gap-3"
+          className="fixed bottom-4 right-4 z-50 bg-white/90 dark:bg-gray-900/90 backdrop-blur-xl text-gray-900 dark:text-gray-100 rounded-2xl shadow-float border border-white/60 dark:border-gray-700/60 px-4 py-3 flex items-center gap-3"
         >
           <span className="text-sm font-medium">A new version is available</span>
           <button

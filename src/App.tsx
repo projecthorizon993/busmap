@@ -118,19 +118,22 @@ const WaitTimeDisplay: React.FC<WaitTimeDisplayProps> = ({
     : `${seconds}"`;
 
   return (
-    <div className="fixed bottom-24 left-4 right-20 max-w-md z-30 flex items-center gap-3 rounded-2xl bg-white/85 dark:bg-gray-900/85 backdrop-blur-xl border border-white/50 dark:border-gray-700/60 px-3.5 py-2.5 shadow-float">
-      <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-100 to-teal-100 dark:from-emerald-900/60 dark:to-teal-900/60 flex items-center justify-center text-emerald-700 dark:text-emerald-300 font-bold text-sm">
+    <div className="fixed bottom-24 left-4 right-20 max-w-md z-30 flex items-center gap-3 rounded-2xl bg-white/88 dark:bg-gray-900/88 backdrop-blur-xl border border-white/60 dark:border-gray-700/60 ring-1 ring-black/5 dark:ring-white/10 px-3.5 py-2.5 shadow-float">
+      <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500/15 to-teal-500/15 dark:from-emerald-500/25 dark:to-teal-500/25 border border-emerald-500/20 flex items-center justify-center text-emerald-700 dark:text-emerald-300 font-bold text-sm shrink-0">
         🚌
       </div>
       <div className="flex-1 min-w-0">
-        <div className="text-sm font-semibold text-gray-900 dark:text-white truncate">
-          {routeShortName} → {stopName}
+        <div className="flex items-center gap-1.5">
+          <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+          <span className="text-sm font-semibold text-gray-900 dark:text-white truncate">
+            {routeShortName} → {stopName}
+          </span>
         </div>
-        <div className="text-xs text-gray-600 dark:text-gray-400">
-          Arriving in {etaText}
+        <div className="text-xs text-gray-600 dark:text-gray-400 tabular-nums mt-0.5">
+          Arriving in <span className="font-semibold text-emerald-600 dark:text-emerald-400">{etaText}</span>
         </div>
       </div>
-      <div className="w-24 h-2 bg-gray-200/80 dark:bg-gray-700/80 rounded-full overflow-hidden">
+      <div className="w-20 h-2 bg-gray-200/80 dark:bg-gray-700/80 rounded-full overflow-hidden shrink-0">
         <div
           className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-1000"
           style={{ width: `${Math.min(100, Math.max(2, (1 - etaSeconds / 600) * 100))}%` }}
@@ -1330,22 +1333,26 @@ const App = () => {
         onOpenTripPlanner={() => setShowTripPlanner(true)}
       />
 
-      {/* FABs - bottom right, move with bottom sheet */}
+      {/* FABs - bottom right frosted-glass control dock, move with bottom sheet */}
       <motion.div
-        className="fixed right-4 z-30 flex flex-col gap-2"
+        className="fixed right-4 z-30 flex flex-col rounded-2xl bg-white/85 dark:bg-gray-900/85 backdrop-blur-xl border border-white/60 dark:border-gray-700/60 ring-1 ring-black/5 dark:ring-white/10 shadow-float divide-y divide-gray-200/60 dark:divide-gray-700/60 overflow-hidden"
         style={{ bottom: fabBottom }}
       >
         <FloatingActionButton
+          docked
           icon={<SettingsIcon />}
           onClick={() => setIsSettingsOpen(true)}
           label="Settings"
         />
         <FloatingActionButton
+          docked
           icon={<LocationIcon />}
           onClick={handleLocateMe}
           label="Go to my location"
         />
         <FloatingActionButton
+          docked
+          variant={isFollowingUser ? 'primary' : 'secondary'}
           icon={isFollowingUser ? <FollowLocationIcon /> : <FollowOffIcon />}
           onClick={() => {
             setIsFollowingUser(!isFollowingUser);
@@ -1355,9 +1362,9 @@ const App = () => {
             }
           }}
           label={isFollowingUser ? 'Following you' : 'Follow me'}
-          className={isFollowingUser ? 'bg-blue-500 text-white' : ''}
         />
         <FloatingActionButton
+          docked
           icon={<DownloadIcon />}
           onClick={() => downloadLogs()}
           label="Download logs"
@@ -1419,12 +1426,12 @@ const App = () => {
         contentRef={sheetContentRef}
         header={
           <div className="flex items-center gap-1 mb-2 pt-1">
-            <div className="flex items-center gap-0.5 min-[425px]:gap-2 flex-1 min-w-0">
+            <div className="inline-flex items-center gap-1 bg-gray-100/80 dark:bg-gray-800/80 border border-gray-200/60 dark:border-gray-700/50 p-1 rounded-xl flex-1 min-w-0">
               <button
-                className={`shrink-0 whitespace-nowrap px-2 min-[425px]:px-3 min-h-11 rounded-lg text-sm font-medium transition-colors ${
+                className={`flex-1 whitespace-nowrap px-2 min-[425px]:px-3 min-h-9 rounded-lg text-sm font-medium transition-all ${
                   activeTab === 'vehicles'
-                    ? 'bg-primary-100 dark:bg-primary-900 text-primary-700 dark:text-primary-300'
-                    : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+                    ? 'bg-white dark:bg-gray-900 text-emerald-700 dark:text-emerald-300 shadow-xs ring-1 ring-emerald-500/20'
+                    : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
                 }`}
                 onClick={() => {
                   clearSheetHistory();
@@ -1434,10 +1441,10 @@ const App = () => {
                 Vehicles
               </button>
               <button
-                className={`shrink-0 whitespace-nowrap px-2 min-[425px]:px-3 min-h-11 rounded-lg text-sm font-medium transition-colors ${
+                className={`flex-1 whitespace-nowrap px-2 min-[425px]:px-3 min-h-9 rounded-lg text-sm font-medium transition-all ${
                   activeTab === 'routes'
-                    ? 'bg-primary-100 dark:bg-primary-900 text-primary-700 dark:text-primary-300'
-                    : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+                    ? 'bg-white dark:bg-gray-900 text-emerald-700 dark:text-emerald-300 shadow-xs ring-1 ring-emerald-500/20'
+                    : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
                 }`}
                 onClick={() => {
                   clearSheetHistory();
@@ -1447,10 +1454,10 @@ const App = () => {
                 Routes
               </button>
               <button
-                className={`shrink-0 whitespace-nowrap px-2 min-[425px]:px-3 min-h-11 rounded-lg text-sm font-medium transition-colors ${
+                className={`flex-1 whitespace-nowrap px-2 min-[425px]:px-3 min-h-9 rounded-lg text-sm font-medium transition-all ${
                   activeTab === 'stops'
-                    ? 'bg-primary-100 dark:bg-primary-900 text-primary-700 dark:text-primary-300'
-                    : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+                    ? 'bg-white dark:bg-gray-900 text-emerald-700 dark:text-emerald-300 shadow-xs ring-1 ring-emerald-500/20'
+                    : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
                 }`}
                 onClick={() => {
                   clearSheetHistory();

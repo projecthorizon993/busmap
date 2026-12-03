@@ -170,24 +170,26 @@ export const VehicleDetails = ({
   return (
     <div className="space-y-3 px-0.5">
       <DetailBackButton label={backTitle} onClick={onBack} />
-      <DetailHeader
-        badge={<span className="flex h-11 min-w-11 items-center justify-center rounded-xl px-2 text-white font-bold" style={{ backgroundColor: color }}>{vehicle.routeShortName}</span>}
-        title={vehicle.headsign || 'Unknown destination'}
-        subtitle={<><span className="capitalize">{vehicle.mode} · Vehicle {vehicle.vehicleNumber}</span><span className={isStale ? 'text-amber-600 dark:text-amber-400' : delayClass}>{isStale ? 'Updates delayed' : formatDelay(vehicle.delay)}</span></>}
-      />
-      {isStale && (
-        <div role="status" className="rounded-xl bg-amber-50 dark:bg-amber-950 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
-          Last seen {formatLastUpdate(vehicle.lastUpdate, now)} · Waiting for vehicle updates
+      <div className="rounded-2xl bg-white/65 dark:bg-gray-800/60 backdrop-blur-md border border-white/60 dark:border-gray-700/50 p-3.5 shadow-glass space-y-3">
+        <DetailHeader
+          badge={<span className="flex h-11 min-w-11 items-center justify-center rounded-xl px-2 text-white font-bold shadow-xs" style={{ backgroundColor: color }}>{vehicle.routeShortName}</span>}
+          title={vehicle.headsign || 'Unknown destination'}
+          subtitle={<><span className="capitalize">{vehicle.mode} · Vehicle {vehicle.vehicleNumber}</span><span className={isStale ? 'text-amber-600 dark:text-amber-400' : delayClass}>{isStale ? 'Updates delayed' : formatDelay(vehicle.delay)}</span></>}
+        />
+        {isStale && (
+          <div role="status" className="rounded-xl bg-amber-50/90 dark:bg-amber-950/70 border border-amber-200/70 dark:border-amber-800/60 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+            Last seen {formatLastUpdate(vehicle.lastUpdate, now)} · Waiting for vehicle updates
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button onClick={isSubscribed ? onUnsubscribe : onSubscribe}
+            aria-label={isSubscribed ? 'Stop tracking route' : 'Track this route'} aria-pressed={isSubscribed}
+            className={detailActionClass}>
+            <StarIcon active={isSubscribed} className="w-4 h-4" />{isSubscribed ? 'Tracking' : 'Track route'}
+          </button>
+          {onRouteActivate && <button className={detailActionClass} onClick={() => onRouteActivate(route)}>Route {vehicle.routeShortName} →</button>}
+          {!isFollowing && onReFollow && <button className={detailActionClass} onClick={onReFollow}>Follow vehicle</button>}
         </div>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <button onClick={isSubscribed ? onUnsubscribe : onSubscribe}
-          aria-label={isSubscribed ? 'Stop tracking route' : 'Track this route'} aria-pressed={isSubscribed}
-          className={detailActionClass}>
-          <StarIcon active={isSubscribed} className="w-4 h-4" />{isSubscribed ? 'Tracking' : 'Track route'}
-        </button>
-        {onRouteActivate && <button className={detailActionClass} onClick={() => onRouteActivate(route)}>Route {vehicle.routeShortName} →</button>}
-        {!isFollowing && onReFollow && <button className={detailActionClass} onClick={onReFollow}>Follow vehicle</button>}
       </div>
 
       <div className="pt-1">
@@ -199,7 +201,8 @@ export const VehicleDetails = ({
             Loading stops...
           </div>
         ) : visibleStops.length > 0 ? (
-          <div className="bg-white/60 dark:bg-gray-800/60 backdrop-blur-sm border border-white/50 dark:border-gray-700/40 rounded-2xl divide-y divide-gray-200/70 dark:divide-gray-700/60 overflow-hidden shadow-glass">
+          <div className="relative bg-white/65 dark:bg-gray-800/60 backdrop-blur-md border border-white/60 dark:border-gray-700/50 rounded-2xl divide-y divide-gray-200/60 dark:divide-gray-700/50 overflow-hidden shadow-glass">
+            <div aria-hidden="true" className="pointer-events-none absolute left-[18.5px] top-5 bottom-5 w-0.5 bg-gradient-to-b from-gray-300/70 via-emerald-500/40 to-gray-300/40 dark:from-gray-600/70 dark:via-emerald-400/35 dark:to-gray-700/40" />
             {shownStops.map(({ stop, status }) => {
               const isCanceled = stop.realtimeState === 'CANCELED';
               const departure = getStopDeparture(stop, vehicle.delay);
@@ -212,7 +215,7 @@ export const VehicleDetails = ({
                   ? 'Departed'
                   : formatRelativeDeparture(departure, now);
               const statusClass = status === 'next'
-                ? 'text-primary-600 dark:text-primary-400'
+                ? 'text-emerald-700 dark:text-emerald-300 font-medium'
                 : isPast
                   ? 'text-gray-400 dark:text-gray-500'
                   : 'text-gray-500 dark:text-gray-400';
@@ -223,21 +226,21 @@ export const VehicleDetails = ({
                   key={`${stop.gtfsId}-${stop.stopPosition}`}
                   onClick={() => onStopClick({ ...stop, vehicleMode: vehicle.mode, routes: [route] })}
                   aria-label={`Show ${stop.name} on map`}
-                  className={`w-full text-left flex items-center gap-3 px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-700 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-primary-500 ${status === 'next' ? 'bg-primary-50 dark:bg-primary-900' : ''} ${isCanceled || isPast ? 'opacity-60 hover:opacity-100 focus-visible:opacity-100' : ''}`}
+                  className={`relative w-full text-left flex items-center gap-3 px-3.5 py-3 hover:bg-white/80 dark:hover:bg-gray-700/60 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-emerald-500 transition-colors ${status === 'next' ? 'bg-emerald-500/10 dark:bg-emerald-500/15' : ''} ${isCanceled || isPast ? 'opacity-60 hover:opacity-100 focus-visible:opacity-100' : ''}`}
                 >
-                  <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${status === 'next' ? 'bg-primary-500 ring-4 ring-primary-100 dark:ring-primary-900' : 'border border-gray-400'}`} />
+                  <span aria-hidden="true" className={`relative z-10 h-2.5 w-2.5 shrink-0 rounded-full ${status === 'next' ? 'bg-emerald-500 ring-4 ring-emerald-500/20 animate-pulse' : isPast ? 'bg-gray-300 dark:bg-gray-600' : 'bg-white dark:bg-gray-800 border-2 border-gray-400 dark:border-gray-500'}`} />
                   <div className="min-w-0 flex-1">
-                    <div className={`text-sm text-gray-900 dark:text-white ${status === 'next' ? 'font-semibold' : ''}`}>{stop.name}</div>
+                    <div className={`text-sm text-gray-900 dark:text-white ${status === 'next' ? 'font-semibold' : 'font-medium'}`}>{stop.name}</div>
                     <div className={`text-[11px] ${statusClass}`}>
                       {isCanceled ? 'Canceled' : stopStatusLabel(status)}{stop.code ? ` · ${stop.code}` : ''}
                     </div>
-                    {nearestStop?.stop === stop && <div title="Nearest upcoming stop by straight-line distance, not a walking route" className="text-[11px] text-primary-600 dark:text-primary-400">Nearest to you · {nearestStop.distance < 1000 ? `${Math.round(nearestStop.distance)} m` : `${(nearestStop.distance / 1000).toFixed(1)} km`}</div>}
+                    {nearestStop?.stop === stop && <div title="Nearest upcoming stop by straight-line distance, not a walking route" className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">Nearest to you · {nearestStop.distance < 1000 ? `${Math.round(nearestStop.distance)} m` : `${(nearestStop.distance / 1000).toFixed(1)} km`}</div>}
                   </div>
                   <div className="shrink-0 text-right">
-                    <div className="text-sm font-semibold text-gray-900 dark:text-white">
+                    <div className={`text-xs font-semibold tabular-nums px-2 py-0.5 rounded-lg inline-block ${status === 'next' && !isCanceled ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'text-gray-900 dark:text-white'}`}>
                       {isCanceled ? 'Canceled' : `${!stop.realtime && departure !== null && relativeTime !== 'Departed' ? '≈ ' : ''}${relativeTime}`}
                     </div>
-                    <div className="text-[11px] text-gray-500 dark:text-gray-400">
+                    <div className="text-[11px] text-gray-500 dark:text-gray-400 tabular-nums mt-0.5">
                       {formatTripTime(departure)}{!isCanceled && departure !== null ? stop.realtime ? ' · Live' : ' · Estimated' : ''}
                     </div>
                   </div>
@@ -246,17 +249,17 @@ export const VehicleDetails = ({
             })}
           </div>
         ) : (
-          <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-3 text-sm text-gray-500 dark:text-gray-400">
+          <div className="bg-white/60 dark:bg-gray-800/60 backdrop-blur-sm border border-white/50 dark:border-gray-700/40 rounded-2xl p-3 text-sm text-gray-500 dark:text-gray-400 shadow-glass">
             {isTripError ? 'Stop information is temporarily unavailable.' : 'No trip stop information available.'}
           </div>
         )}
-        {visibleStops.length > previewCount && <button type="button" aria-expanded={showAllStops} onClick={() => setShowAllStops(!showAllStops)} className="min-h-11 w-full text-sm font-medium text-primary-600 dark:text-primary-400">
+        {visibleStops.length > previewCount && <button type="button" aria-expanded={showAllStops} onClick={() => setShowAllStops(!showAllStops)} className="min-h-11 w-full text-sm font-medium text-emerald-600 dark:text-emerald-400 hover:underline">
           {showAllStops ? 'Show fewer stops' : `Show ${visibleStops.length - previewCount} more stops`}
         </button>}
       </div>
 
-      <details className="rounded-xl border border-gray-200 dark:border-gray-800 text-sm">
-        <summary className="cursor-pointer px-3 py-3 font-medium text-gray-600 dark:text-gray-300">Vehicle activity</summary>
+      <details className="rounded-2xl bg-white/65 dark:bg-gray-800/60 backdrop-blur-md border border-white/60 dark:border-gray-700/50 text-sm shadow-glass">
+        <summary className="cursor-pointer px-3.5 py-3 font-medium text-gray-700 dark:text-gray-200">Vehicle activity</summary>
         <dl className="grid grid-cols-2 gap-3 px-3 pb-3 text-xs text-gray-500 dark:text-gray-400">
           <div><dt>Speed</dt><dd className="mt-1 font-medium text-gray-900 dark:text-white">{formatSpeed(vehicle.speed)}</dd></div>
           <div><dt>Last update</dt><dd className="mt-1 font-medium text-gray-900 dark:text-white">{formatLastUpdate(vehicle.lastUpdate, now)}</dd></div>

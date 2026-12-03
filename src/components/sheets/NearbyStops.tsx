@@ -50,14 +50,14 @@ const StopCard = memo(({ stop, isSelected, isSubscribed, onCardClick, onSubscrip
 
   return (
     <div
-      className={`bg-white/60 dark:bg-gray-800/60 backdrop-blur-sm rounded-2xl p-2 min-[425px]:p-3 cursor-pointer hover:bg-white/80 dark:hover:bg-gray-700/80 border border-white/50 dark:border-gray-700/40 transition-all duration-150 shadow-glass ${isSelected ? 'ring-2 ring-emerald-500/60 border-emerald-200 dark:border-emerald-700/60' : ''}`}
+      className={`bg-white/65 dark:bg-gray-800/60 backdrop-blur-md rounded-2xl p-2.5 min-[425px]:p-3 cursor-pointer hover:bg-white/85 dark:hover:bg-gray-800/80 active:scale-[0.99] border border-white/60 dark:border-gray-700/50 transition-all duration-150 shadow-glass ${isSelected ? 'ring-2 ring-emerald-500/70 border-emerald-300/70 dark:border-emerald-600/60' : ''}`}
       onClick={onCardClick}
     >
       <div className="flex items-center gap-3">
         {/* Stop icon */}
         <div
-          className="w-10 h-10 min-[425px]:w-12 min-[425px]:h-12 rounded-xl flex items-center justify-center shrink-0"
-          style={{ backgroundColor: `${color}20`, border: `2px solid ${color}` }}
+          className="w-10 h-10 min-[425px]:w-11 min-[425px]:h-11 rounded-xl flex items-center justify-center shrink-0 shadow-xs"
+          style={{ backgroundColor: `${color}18`, border: `1.5px solid ${color}80` }}
         >
           <StopIcon mode={stop.vehicleMode} />
         </div>
@@ -65,47 +65,47 @@ const StopCard = memo(({ stop, isSelected, isSubscribed, onCardClick, onSubscrip
         {/* Info */}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
-            <span className="font-medium text-gray-900 dark:text-white truncate">
+            <span className="font-semibold text-gray-900 dark:text-white truncate">
               {stop.name}
             </span>
             {stop.code && (
-              <span className="text-xs text-gray-400 dark:text-gray-500 shrink-0">
+              <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-gray-100/80 dark:bg-gray-700/60 text-gray-500 dark:text-gray-400 shrink-0 tabular-nums">
                 {stop.code}
               </span>
             )}
           </div>
-          <div className="flex items-center gap-1.5 text-xs">
-            <span className="text-gray-500 dark:text-gray-400 capitalize shrink-0">{stop.vehicleMode}</span>
+          <div className="flex items-center gap-1.5 text-xs mt-0.5">
+            <span className="text-gray-600 dark:text-gray-300 capitalize shrink-0">{stop.vehicleMode}</span>
             {stop.distance !== undefined && (
               <>
-                <span className="text-gray-400 shrink-0">•</span>
-                <span className="text-gray-500 dark:text-gray-400 shrink-0">{formatDistance(stop.distance)}</span>
+                <span className="text-gray-300 dark:text-gray-600 shrink-0">•</span>
+                <span className="text-emerald-700 dark:text-emerald-400 font-medium tabular-nums shrink-0">{formatDistance(stop.distance)}</span>
               </>
             )}
-            <span className="text-gray-400 shrink-0">•</span>
+            <span className="text-gray-300 dark:text-gray-600 shrink-0">•</span>
             <span className="text-gray-500 dark:text-gray-400 truncate">{routeLabels.length} routes</span>
           </div>
           {termini && (
-            <div className="text-[10px] text-gray-400 dark:text-gray-500 truncate" title={termini}>
+            <div className="text-[11px] text-gray-400 dark:text-gray-500 truncate mt-0.5" title={termini}>
               {termini}
             </div>
           )}
           {/* Route badges */}
-          <div className="flex flex-wrap gap-1 mt-1">
+          <div className="flex flex-wrap gap-1 mt-1.5">
             {routeLabels.slice(0, 8).map(({ shortName, mode }) => {
               const badgeColor = TRANSPORT_COLORS[mode as keyof typeof TRANSPORT_COLORS] ?? TRANSPORT_COLORS.bus;
               return (
                 <span
                   key={shortName}
-                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-sm text-[10px] font-semibold border"
-                  style={{ color: badgeColor, borderColor: badgeColor }}
+                  className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold border"
+                  style={{ color: badgeColor, borderColor: `${badgeColor}45`, backgroundColor: `${badgeColor}14` }}
                 >
                   {shortName}
                 </span>
               );
             })}
             {routeLabels.length > 8 && (
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] font-medium text-gray-500 dark:text-gray-400 bg-gray-200 dark:bg-gray-700">
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold text-gray-500 dark:text-gray-400 bg-gray-200/80 dark:bg-gray-700/70">
                 +{routeLabels.length - 8}
               </span>
             )}

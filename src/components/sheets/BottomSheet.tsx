@@ -122,7 +122,7 @@ export const BottomSheet = ({
   return (
     <motion.div
       ref={containerRef}
-      className="fixed bottom-0 left-0 right-0 bg-white/85 dark:bg-gray-900/85 backdrop-blur-xl border-t border-white/50 dark:border-gray-700/60 rounded-t-3xl shadow-sheet z-40 flex flex-col"
+      className="fixed bottom-0 left-0 right-0 bg-white/82 dark:bg-gray-900/86 backdrop-blur-2xl border-t border-white/70 dark:border-gray-700/60 rounded-t-[28px] shadow-sheet z-40 flex flex-col overflow-hidden"
       style={{
         height,
         paddingBottom: 'var(--safe-area-inset-bottom)',
@@ -131,12 +131,14 @@ export const BottomSheet = ({
       animate={{ opacity: 1 }}
       transition={{ duration: 0.2 }}
     >
+      {/* Top specular highlight */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/90 dark:via-white/20 to-transparent" />
       {/* Tap cycles sizes; dragging snaps to the nearest size. */}
       <button
         type="button"
         aria-label={`Sheet ${sizeLabel}. Change sheet size`}
         title="Tap to resize, or drag"
-        className="flex justify-center items-center min-h-8 shrink-0 cursor-grab active:cursor-grabbing touch-none rounded-t-2xl focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-primary-500"
+        className="flex justify-center items-center min-h-8 shrink-0 cursor-grab active:cursor-grabbing touch-none rounded-t-[28px] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-emerald-500"
         onPointerDown={startDrag}
         onClick={() => {
           if (draggedRef.current) { draggedRef.current = false; return; }

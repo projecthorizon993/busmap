@@ -436,9 +436,9 @@ const StatusBarComponent = ({ onActivateRoute, onToggleRouteSubscription, stops,
   const getStatusColor = () => {
     switch (connectionStatus) {
       case 'connected':
-        return 'bg-green-500';
+        return 'bg-emerald-500';
       case 'connecting':
-        return 'bg-yellow-500 animate-pulse';
+        return 'bg-amber-500 animate-pulse';
       case 'error':
         return 'bg-red-500';
       default:
@@ -468,11 +468,24 @@ const StatusBarComponent = ({ onActivateRoute, onToggleRouteSubscription, stops,
       transition={{ delay: 0.2 }}
     >
       <div className="mx-4 mt-2 pointer-events-auto" ref={containerRef}>
-        <div className="bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl border border-white/50 dark:border-gray-700/40 rounded-2xl shadow-float px-4 py-2.5">
-          <div className="flex items-center justify-between">
+        <div className="bg-white/85 dark:bg-gray-900/85 backdrop-blur-xl border border-white/60 dark:border-gray-700/50 ring-1 ring-black/5 dark:ring-white/10 rounded-2xl shadow-float px-3.5 py-2.5">
+          <div className="flex items-center justify-between gap-2">
             {/* Connection status / Search */}
             {isSearching ? (
               <div className="flex-1 flex items-center gap-2">
+                <svg
+                  className="w-4 h-4 text-emerald-500 shrink-0"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                  />
+                </svg>
                 <input
                   ref={inputRef}
                   type="text"
@@ -480,10 +493,22 @@ const StatusBarComponent = ({ onActivateRoute, onToggleRouteSubscription, stops,
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  className="flex-1 bg-transparent text-gray-900 dark:text-white placeholder-gray-500 focus:outline-hidden text-sm cursor-text"
+                  className="flex-1 bg-transparent text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-hidden text-sm cursor-text"
                 />
+                {search && (
+                  <button
+                    type="button"
+                    className="shrink-0 text-xs font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 px-1.5 py-0.5 rounded-md hover:bg-gray-100/80 dark:hover:bg-gray-800/80 transition-colors"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => setSearch('')}
+                  >
+                    Clear
+                  </button>
+                )}
                 <button
-                  className="shrink-0 w-6 h-6 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center justify-center"
+                  type="button"
+                  aria-label="Close search"
+                  className="shrink-0 w-7 h-7 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 flex items-center justify-center transition-colors"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={closeSearch}
                 >
@@ -494,14 +519,20 @@ const StatusBarComponent = ({ onActivateRoute, onToggleRouteSubscription, stops,
               </div>
             ) : (
               <button
+                type="button"
                 className="flex items-center gap-2 flex-1 cursor-text min-w-0"
                 onClick={handleSearchClick}
               >
-                <div className={`w-2 h-2 rounded-full shrink-0 ${getStatusColor()}`} />
-                <span className="text-sm font-medium text-gray-700 dark:text-gray-200 shrink-0">
+                <span className="relative flex h-2.5 w-2.5 shrink-0 items-center justify-center">
+                  {connectionStatus === 'connected' && (
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  )}
+                  <span className={`relative inline-flex rounded-full h-2 w-2 ${getStatusColor()}`} />
+                </span>
+                <span className="text-xs sm:text-sm font-semibold text-gray-800 dark:text-gray-100 shrink-0">
                   {getStatusText()}
                 </span>
-                <span className="text-gray-400 mx-1 sm:mx-2 shrink-0">|</span>
+                <span className="text-gray-300 dark:text-gray-600 mx-0.5 shrink-0">|</span>
                 <svg
                   className="w-4 h-4 text-gray-400 shrink-0"
                   fill="none"
@@ -515,31 +546,45 @@ const StatusBarComponent = ({ onActivateRoute, onToggleRouteSubscription, stops,
                     d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
                   />
                 </svg>
-                <span className="text-sm text-gray-500 dark:text-gray-400 hidden sm:inline">Search routes</span>
-                <span className="text-sm text-gray-500 dark:text-gray-400 sm:hidden">Search</span>
+                <span className="text-sm text-gray-500 dark:text-gray-400 hidden sm:inline truncate">Search routes</span>
+                <span className="text-sm text-gray-500 dark:text-gray-400 sm:hidden truncate">Search</span>
               </button>
             )}
 
-            {/* Stats */}
+            {/* Stats + Quick Plan Trip */}
             {!isSearching && (
-              <div className="flex items-center gap-2 sm:gap-4 text-xs sm:text-sm text-gray-500 dark:text-gray-400 shrink-0">
-                <span className="flex items-center gap-1">
-                  <span className="font-semibold text-gray-700 dark:text-gray-200">{subscribedVehicleCount}</span>{' '}
-                  <span className="hidden sm:inline">{subscribedVehicleCount === 1 ? 'vehicle' : 'vehicles'}</span>
-                  <svg className="w-3.5 h-3.5 sm:hidden" fill="currentColor" viewBox="0 0 24 24">
-                    <path d="M4 16c0 .88.39 1.67 1 2.22V20c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h8v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4v10zm3.5 1c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm9 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6H6V6h12v5z"/>
+              <div className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm text-gray-500 dark:text-gray-400 shrink-0">
+                <div className="flex items-center gap-1.5 bg-gray-100/80 dark:bg-gray-800/80 border border-gray-200/60 dark:border-gray-700/50 rounded-xl px-2 py-1 tabular-nums">
+                  <span className="flex items-center gap-1">
+                    <span className="font-semibold text-gray-800 dark:text-gray-100">{subscribedVehicleCount}</span>
+                    <span className="hidden md:inline text-xs">{subscribedVehicleCount === 1 ? 'vehicle' : 'vehicles'}</span>
+                    <svg className="w-3.5 h-3.5 md:hidden" fill="currentColor" viewBox="0 0 24 24">
+                      <path d="M4 16c0 .88.39 1.67 1 2.22V20c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h8v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4v10zm3.5 1c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm9 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6H6V6h12v5z"/>
+                    </svg>
+                  </span>
+                  <span className="text-gray-300 dark:text-gray-600">·</span>
+                  <span className="flex items-center gap-1">
+                    <span className="font-semibold text-gray-800 dark:text-gray-100">{subscribedCount}</span>
+                    <span className="hidden md:inline text-xs">{subscribedCount === 1 ? 'route' : 'routes'}</span>
+                    <svg className="w-3.5 h-3.5 md:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+                    </svg>
+                  </span>
+                  {hasExtraVehicles && (
+                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold">+</span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={toggleTripPlanner}
+                  aria-label="Plan trip"
+                  className="inline-flex items-center gap-1 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 dark:bg-emerald-500/20 dark:hover:bg-emerald-500/30 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 px-2.5 py-1 text-xs font-semibold transition-colors"
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
                   </svg>
-                </span>
-                <span className="flex items-center gap-1">
-                  <span className="font-semibold text-gray-700 dark:text-gray-200">{subscribedCount}</span>{' '}
-                  <span className="hidden sm:inline">{subscribedCount === 1 ? 'route' : 'routes'}</span>
-                  <svg className="w-3.5 h-3.5 sm:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
-                  </svg>
-                </span>
-                {hasExtraVehicles && (
-                  <span className="text-primary-500 font-medium">+</span>
-                )}
+                  <span>Trip</span>
+                </button>
               </div>
             )}
           </div>

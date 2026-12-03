@@ -7,6 +7,7 @@ interface FloatingActionButtonProps {
   label?: string;
   variant?: 'primary' | 'secondary';
   size?: 'sm' | 'md' | 'lg';
+  docked?: boolean;
   className?: string;
 }
 
@@ -28,22 +29,24 @@ const FloatingActionButtonComponent = ({
   label,
   variant = 'secondary',
   size = 'md',
+  docked = false,
   className = '',
 }: FloatingActionButtonProps) => {
   const baseClasses = `
     ${sizes[size]}
-    rounded-2xl
+    ${docked ? 'rounded-none' : 'rounded-2xl shadow-float backdrop-blur-xl'}
     flex items-center justify-center
-    shadow-float
     transition-all duration-200
     active:scale-95
-    backdrop-blur-md
+    focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-primary-500
   `;
 
   const variantClasses =
     variant === 'primary'
       ? 'bg-gradient-to-br from-emerald-500 to-teal-500 text-white hover:from-emerald-400 hover:to-teal-400'
-      : 'bg-white/80 dark:bg-gray-900/80 border border-white/50 dark:border-gray-700/60 text-gray-700 dark:text-gray-200 hover:bg-white/95 dark:hover:bg-gray-800/95';
+      : docked
+        ? 'bg-transparent text-gray-700 dark:text-gray-200 hover:bg-gray-100/70 dark:hover:bg-gray-800/70'
+        : 'bg-white/85 dark:bg-gray-900/85 border border-white/60 dark:border-gray-700/60 text-gray-700 dark:text-gray-200 hover:bg-white/95 dark:hover:bg-gray-800/95';
 
   return (
     <motion.button

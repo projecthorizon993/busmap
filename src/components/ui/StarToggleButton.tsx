@@ -50,10 +50,10 @@ const StarToggleButtonComponent = ({ active, onToggle, title, size = 'lg' }: Sta
 
   return (
     <button
-      className={`shrink-0 ${button} rounded-full flex items-center justify-center transition-colors ${
+      className={`shrink-0 ${button} rounded-full flex items-center justify-center transition-all duration-150 ${
         active
-          ? 'bg-primary-100 dark:bg-primary-900 text-primary-600 dark:text-primary-400'
-          : 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 hover:bg-primary-100 dark:hover:bg-primary-900 hover:text-primary-600 dark:hover:text-primary-400'
+          ? 'bg-emerald-500/15 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/30'
+          : 'bg-gray-100/80 dark:bg-gray-800/80 text-gray-500 dark:text-gray-400 hover:bg-emerald-500/10 dark:hover:bg-emerald-500/15 hover:text-emerald-600 dark:hover:text-emerald-400'
       }`}
       onClick={(e) => {
         e.stopPropagation();

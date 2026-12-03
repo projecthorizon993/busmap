@@ -228,11 +228,11 @@ const SettingsPanelComponent = ({ isOpen, onClose }: SettingsPanelProps) => {
             {/* Content */}
             <div className="flex-1 overflow-y-auto p-4 space-y-6">
               {/* Appearance */}
-              <section>
-                <h3 className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">
+              <section className="rounded-2xl bg-gray-50/80 dark:bg-gray-800/50 border border-gray-200/70 dark:border-gray-700/50 p-3.5 space-y-3.5">
+                <h3 className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
                   Appearance
                 </h3>
-                <div className="space-y-3">
+                <div className="space-y-3.5">
                   {/* Marker/font size */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-4">
@@ -363,9 +363,9 @@ const SettingsPanelComponent = ({ isOpen, onClose }: SettingsPanelProps) => {
               </section>
 
               {/* Data */}
-              <section>
+              <section className="rounded-2xl bg-gray-50/80 dark:bg-gray-800/50 border border-gray-200/70 dark:border-gray-700/50 p-3.5">
                 <div className="space-y-3">
-                  <h3 className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <h3 className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
                     Data
                   </h3>
                   <button

@@ -16,20 +16,23 @@ function StopPreview({ stop, now, onSelect }: { stop: NearbyStop; now: number; o
   const unavailable = isError || fetchStatus === 'paused' || now - dataUpdatedAt > 90_000;
   return (
     <button type="button" onClick={() => onSelect(stop)} aria-label={`Departures from ${stop.name}`}
-      className="w-full rounded-2xl bg-white/60 dark:bg-gray-800/60 backdrop-blur-sm border border-white/50 dark:border-gray-700/40 p-3 text-left hover:bg-white/80 dark:hover:bg-gray-700/80 shadow-glass transition-all duration-150 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-primary-500">
+      className="w-full rounded-2xl bg-white/65 dark:bg-gray-800/60 backdrop-blur-md border border-white/60 dark:border-gray-700/50 p-3 text-left hover:bg-white/85 dark:hover:bg-gray-800/80 active:scale-[0.99] shadow-glass transition-all duration-150 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-emerald-500">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="min-w-0 truncate text-sm font-semibold text-gray-900 dark:text-white">{stop.name} <span className="font-normal text-xs text-gray-500">{stop.code}</span></span>
-        <span className="shrink-0 text-xs text-gray-500 dark:text-gray-400">{stop.distance !== undefined ? Math.round(stop.distance) + ' m' : '—'}</span>
+        <span className="min-w-0 truncate text-sm font-semibold text-gray-900 dark:text-white">{stop.name} {stop.code && <span className="font-normal text-xs text-gray-500 dark:text-gray-400">{stop.code}</span>}</span>
+        <span className="shrink-0 text-xs font-medium text-emerald-700 dark:text-emerald-400 tabular-nums">{stop.distance !== undefined ? Math.round(stop.distance) + ' m' : '—'}</span>
       </div>
       <div className="mt-2 space-y-1.5 text-sm">
         {departures.map((departure, index) => (
-          <div key={`${departure.routeGtfsId}-${index}`} className="flex items-baseline gap-2">
-            <span className="min-w-9 rounded-sm px-1.5 py-0.5 text-center text-xs font-bold text-white" style={{ backgroundColor: TRANSPORT_COLORS[departure.routeMode] }}>
+          <div key={`${departure.routeGtfsId}-${index}`} className="flex items-center gap-2">
+            <span className="min-w-9 rounded-lg px-1.5 py-0.5 text-center text-xs font-bold text-white shadow-xs" style={{ backgroundColor: TRANSPORT_COLORS[departure.routeMode] }}>
               {departure.routeShortName}
             </span>
-            <span className="min-w-0 flex-1 truncate text-gray-600 dark:text-gray-300">{departure.headsign || departure.routeLongName}</span>
-            {savedRoutes.some((route) => route.gtfsId === departure.routeGtfsId) && <span className="text-xs text-amber-600 dark:text-amber-400" aria-label="Tracked route">★</span>}
-            <span className="shrink-0 font-semibold tabular-nums text-gray-900 dark:text-white">{!departure.realtime ? '≈ ' : ''}{Math.ceil(((departure.serviceDay + departure.realtimeDeparture) * 1000 - now) / 60_000)} min</span>
+            <span className="min-w-0 flex-1 truncate text-gray-700 dark:text-gray-200">{departure.headsign || departure.routeLongName}</span>
+            {savedRoutes.some((route) => route.gtfsId === departure.routeGtfsId) && <span className="text-xs text-amber-500 dark:text-amber-400" aria-label="Tracked route">★</span>}
+            <span className="inline-flex items-center gap-1.5 shrink-0 rounded-lg bg-gray-100/80 dark:bg-gray-700/60 px-2 py-0.5 text-xs font-semibold tabular-nums text-gray-900 dark:text-white">
+              {departure.realtime && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />}
+              {!departure.realtime ? '≈ ' : ''}{Math.ceil(((departure.serviceDay + departure.realtimeDeparture) * 1000 - now) / 60_000)} min
+            </span>
           </div>
         ))}
         {isLoading ? <p className="text-xs text-gray-500">Loading departures…</p>

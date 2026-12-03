@@ -98,7 +98,7 @@ const TripPlannerComponent = memo(({ onClose, onPlanTrip }: TripPlannerProps) =>
 
   return (
     <motion.div
-      className="fixed inset-0 z-[60] bg-white/95 dark:bg-gray-950/95 backdrop-blur-xl"
+      className="fixed inset-0 z-[60] bg-slate-50/90 dark:bg-gray-950/92 backdrop-blur-2xl"
       style={{
         paddingTop: 'var(--safe-area-inset-top)',
         paddingBottom: 'var(--safe-area-inset-bottom)',
@@ -107,144 +107,161 @@ const TripPlannerComponent = memo(({ onClose, onPlanTrip }: TripPlannerProps) =>
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
     >
-      <div className="flex flex-col h-full">
+      <div className="flex flex-col h-full max-w-lg mx-auto">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Plan Trip</h2>
+        <div className="flex items-center justify-between px-4 py-3.5 border-b border-gray-200/70 dark:border-gray-800/80">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+              </svg>
+            </span>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white tracking-tight">Plan Trip</h2>
+          </div>
           <button
+            type="button"
+            aria-label="Close trip planner"
             onClick={onClose}
-            className="w-10 h-10 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 flex items-center justify-center"
+            className="w-10 h-10 rounded-xl bg-white/70 dark:bg-gray-800/70 border border-gray-200/70 dark:border-gray-700/60 hover:bg-white dark:hover:bg-gray-800 flex items-center justify-center transition-colors"
           >
-            <svg className="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-5 h-5 text-gray-500 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
         </div>
 
         {/* Input fields */}
-        <div className="p-4 space-y-4">
-          {/* From */}
-          <div className="relative">
-            <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">From</label>
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: '#22c55e20', border: '2px solid #22c55e' }}>
-                <svg className="w-4 h-4" fill="#22c55e" viewBox="0 0 24 24"><path d="M12 2C7.58 2 4 5.58 4 10c0 5.25 8 14 8 14s8-8.75 8-14c0-4.42-3.58-8-8-8zm0 11c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3z"/></svg>
+        <div className="p-4 space-y-3">
+          <div className="rounded-2xl bg-white/75 dark:bg-gray-900/75 backdrop-blur-md border border-white/70 dark:border-gray-700/60 shadow-glass p-3.5 space-y-2.5 relative">
+            {/* From */}
+            <div className="relative">
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1 ml-10">From</label>
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 bg-emerald-500/15 border-2 border-emerald-500">
+                  <svg className="w-4 h-4 text-emerald-500" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C7.58 2 4 5.58 4 10c0 5.25 8 14 8 14s8-8.75 8-14c0-4.42-3.58-8-8-8zm0 11c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3z"/></svg>
+                </div>
+                <input
+                  type="text"
+                  value={fromQuery}
+                  onChange={e => { setFromQuery(e.target.value); setFromStop(null); setShowFromResults(true); }}
+                  onFocus={() => setShowFromResults(true)}
+                  onBlur={() => setTimeout(() => setShowFromResults(false), 200)}
+                  placeholder="Search start location..."
+                  className="flex-1 bg-gray-100/80 dark:bg-gray-800/80 border border-gray-200/80 dark:border-gray-700/70 rounded-xl px-3.5 py-2.5 text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/70"
+                />
+                <button
+                  type="button"
+                  onClick={useMyLocation}
+                  disabled={!userLocation && !allStops}
+                  className="shrink-0 w-10 h-10 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-xs"
+                  title={userLocation ? "Use my location" : "Enable location access"}
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                </button>
               </div>
-              <input
-                type="text"
-                value={fromQuery}
-                onChange={e => { setFromQuery(e.target.value); setShowFromResults(true); }}
-                onFocus={() => setShowFromResults(true)}
-                onBlur={() => setTimeout(() => setShowFromResults(false), 200)}
-                placeholder="Search start location..."
-                className="flex-1 bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500"
-              />
+              {fromStop && (
+                <div className="mt-1 ml-10 text-xs text-emerald-700 dark:text-emerald-400 font-medium">
+                  {fromStop.name} • {fromStop.routes.length} routes
+                </div>
+              )}
+              {showFromResults && fromResults.length > 0 && !fromStop && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  className="absolute top-full left-0 right-0 mt-1.5 bg-white/95 dark:bg-gray-800/95 backdrop-blur-xl rounded-2xl border border-gray-200/80 dark:border-gray-700/80 shadow-float overflow-hidden z-20 max-h-60 overflow-y-auto"
+                >
+                  {fromResults.map(stop => (
+                    <button
+                      key={stop.gtfsId}
+                      onClick={() => { setFromStop(stop); setFromQuery(stop.name); setShowFromResults(false); }}
+                      className="w-full text-left px-3.5 py-2.5 hover:bg-emerald-50/70 dark:hover:bg-gray-700/70 border-b border-gray-100 dark:border-gray-700/60 last:border-0 flex items-center gap-3 transition-colors"
+                    >
+                      <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: `${TRANSPORT_COLORS[stop.vehicleMode] ?? TRANSPORT_COLORS.bus}20`, border: `1.5px solid ${TRANSPORT_COLORS[stop.vehicleMode] ?? TRANSPORT_COLORS.bus}` }}>
+                        <svg className="w-4 h-4" fill={TRANSPORT_COLORS[stop.vehicleMode] ?? TRANSPORT_COLORS.bus} viewBox="0 0 24 24"><path d="M12 2C7.58 2 4 5.58 4 10c0 5.25 8 14 8 14s8-8.75 8-14c0-4.42-3.58-8-8-8zm0 11c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3z"/></svg>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-medium text-gray-900 dark:text-white truncate">{stop.name}</div>
+                        <div className="text-xs text-gray-500 dark:text-gray-400">{stop.code} • {stop.routes.length} routes</div>
+                      </div>
+                    </button>
+                  ))}
+                </motion.div>
+              )}
+            </div>
+
+            {/* Connector + Swap */}
+            <div className="flex items-center gap-2 pl-3.5">
+              <div className="w-0.5 h-4 bg-gradient-to-b from-emerald-500/50 to-rose-500/50 rounded-full" />
+              <div className="flex-1 h-px bg-gray-200/70 dark:bg-gray-700/60" />
               <button
                 type="button"
-                onClick={useMyLocation}
-                disabled={!userLocation && !allStops}
-                className="shrink-0 w-10 h-10 rounded-xl bg-primary-500 hover:bg-primary-600 text-white flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                title={userLocation ? "Use my location" : "Enable location access"}
+                aria-label="Swap start and destination"
+                onClick={() => {
+                  const tempStop = fromStop;
+                  const tempQuery = fromQuery;
+                  setFromStop(toStop);
+                  setFromQuery(toQuery);
+                  setToStop(tempStop);
+                  setToQuery(tempQuery);
+                }}
+                disabled={!fromStop && !toStop}
+                className="w-8 h-8 rounded-xl bg-gray-100/90 dark:bg-gray-800/90 border border-gray-200/70 dark:border-gray-700/60 flex items-center justify-center text-gray-500 hover:text-emerald-600 dark:hover:text-emerald-400 disabled:opacity-40 transition-colors"
               >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
                 </svg>
               </button>
             </div>
-            {fromStop && (
-              <div className="mt-1 ml-10 text-sm text-gray-500 dark:text-gray-400">
-                {fromStop.name} • {fromStop.routes.length} routes
-              </div>
-            )}
-            {showFromResults && fromResults.length > 0 && !fromStop && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                className="absolute top-full left-0 right-0 mt-1 bg-white/95 dark:bg-gray-800/95 backdrop-blur-xl rounded-xl border border-gray-200 dark:border-gray-700 shadow-float overflow-hidden z-20 max-h-60 overflow-y-auto"
-              >
-                {fromResults.map(stop => (
-                  <button
-                    key={stop.gtfsId}
-                    onClick={() => { setFromStop(stop); setFromQuery(stop.name); setShowFromResults(false); }}
-                    className="w-full text-left px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-700 border-b border-gray-100 dark:border-gray-700 last:border-0 flex items-center gap-3"
-                  >
-                    <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: `${TRANSPORT_COLORS[stop.vehicleMode] ?? TRANSPORT_COLORS.bus}20`, border: `1.5px solid ${TRANSPORT_COLORS[stop.vehicleMode] ?? TRANSPORT_COLORS.bus}` }}>
-                      <svg className="w-4 h-4" fill={TRANSPORT_COLORS[stop.vehicleMode] ?? TRANSPORT_COLORS.bus} viewBox="0 0 24 24"><path d="M12 2C7.58 2 4 5.58 4 10c0 5.25 8 14 8 14s8-8.75 8-14c0-4.42-3.58-8-8-8zm0 11c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3z"/></svg>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-sm font-medium text-gray-900 dark:text-white truncate">{stop.name}</div>
-                      <div className="text-xs text-gray-500 dark:text-gray-400">{stop.code} • {stop.routes.length} routes</div>
-                    </div>
-                  </button>
-                ))}
-              </motion.div>
-            )}
-          </div>
 
-          {/* Swap button */}
-          <button
-            onClick={() => {
-              const tempStop = fromStop;
-              const tempQuery = fromQuery;
-              setFromStop(toStop);
-              setFromQuery(toQuery);
-              setToStop(tempStop);
-              setToQuery(tempQuery);
-            }}
-            disabled={!fromStop && !toStop}
-            className="flex items-center justify-center mx-auto text-gray-400 hover:text-primary-500 disabled:opacity-50"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-            </svg>
-          </button>
-
-          {/* To */}
-          <div className="relative">
-            <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">To</label>
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: '#ef444420', border: '2px solid #ef4444' }}>
-                <svg className="w-4 h-4" fill="#ef4444" viewBox="0 0 24 24"><path d="M12 2C7.58 2 4 5.58 4 10c0 5.25 8 14 8 14s8-8.75 8-14c0-4.42-3.58-8-8-8zm0 11c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3z"/></svg>
+            {/* To */}
+            <div className="relative">
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1 ml-10">To</label>
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 bg-rose-500/15 border-2 border-rose-500">
+                  <svg className="w-4 h-4 text-rose-500" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C7.58 2 4 5.58 4 10c0 5.25 8 14 8 14s8-8.75 8-14c0-4.42-3.58-8-8-8zm0 11c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3z"/></svg>
+                </div>
+                <input
+                  type="text"
+                  value={toQuery}
+                  onChange={e => { setToQuery(e.target.value); setToStop(null); setShowToResults(true); }}
+                  onFocus={() => setShowToResults(true)}
+                  onBlur={() => setTimeout(() => setShowToResults(false), 200)}
+                  placeholder="Search destination..."
+                  className="flex-1 bg-gray-100/80 dark:bg-gray-800/80 border border-gray-200/80 dark:border-gray-700/70 rounded-xl px-3.5 py-2.5 text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/70"
+                />
               </div>
-              <input
-                type="text"
-                value={toQuery}
-                onChange={e => { setToQuery(e.target.value); setShowToResults(true); }}
-                onFocus={() => setShowToResults(true)}
-                onBlur={() => setTimeout(() => setShowToResults(false), 200)}
-                placeholder="Search destination..."
-                className="flex-1 bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500"
-              />
+              {toStop && (
+                <div className="mt-1 ml-10 text-xs text-rose-600 dark:text-rose-400 font-medium">
+                  {toStop.name} • {toStop.routes.length} routes
+                </div>
+              )}
+              {showToResults && toResults.length > 0 && !toStop && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  className="absolute top-full left-0 right-0 mt-1.5 bg-white/95 dark:bg-gray-800/95 backdrop-blur-xl rounded-2xl border border-gray-200/80 dark:border-gray-700/80 shadow-float overflow-hidden z-20 max-h-60 overflow-y-auto"
+                >
+                  {toResults.map(stop => (
+                    <button
+                      key={stop.gtfsId}
+                      onClick={() => { setToStop(stop); setToQuery(stop.name); setShowToResults(false); }}
+                      className="w-full text-left px-3.5 py-2.5 hover:bg-emerald-50/70 dark:hover:bg-gray-700/70 border-b border-gray-100 dark:border-gray-700/60 last:border-0 flex items-center gap-3 transition-colors"
+                    >
+                      <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: `${TRANSPORT_COLORS[stop.vehicleMode] ?? TRANSPORT_COLORS.bus}20`, border: `1.5px solid ${TRANSPORT_COLORS[stop.vehicleMode] ?? TRANSPORT_COLORS.bus}` }}>
+                        <svg className="w-4 h-4" fill={TRANSPORT_COLORS[stop.vehicleMode] ?? TRANSPORT_COLORS.bus} viewBox="0 0 24 24"><path d="M12 2C7.58 2 4 5.58 4 10c0 5.25 8 14 8 14s8-8.75 8-14c0-4.42-3.58-8-8-8zm0 11c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3z"/></svg>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-medium text-gray-900 dark:text-white truncate">{stop.name}</div>
+                        <div className="text-xs text-gray-500 dark:text-gray-400">{stop.code} • {stop.routes.length} routes</div>
+                      </div>
+                    </button>
+                  ))}
+                </motion.div>
+              )}
             </div>
-            {toStop && (
-              <div className="mt-1 ml-10 text-sm text-gray-500 dark:text-gray-400">
-                {toStop.name} • {toStop.routes.length} routes
-              </div>
-            )}
-            {showToResults && toResults.length > 0 && !toStop && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                className="absolute top-full left-0 right-0 mt-1 bg-white/95 dark:bg-gray-800/95 backdrop-blur-xl rounded-xl border border-gray-200 dark:border-gray-700 shadow-float overflow-hidden z-20 max-h-60 overflow-y-auto"
-              >
-                {toResults.map(stop => (
-                  <button
-                    key={stop.gtfsId}
-                    onClick={() => { setToStop(stop); setToQuery(stop.name); setShowToResults(false); }}
-                    className="w-full text-left px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-700 border-b border-gray-100 dark:border-gray-700 last:border-0 flex items-center gap-3"
-                  >
-                    <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: `${TRANSPORT_COLORS[stop.vehicleMode] ?? TRANSPORT_COLORS.bus}20`, border: `1.5px solid ${TRANSPORT_COLORS[stop.vehicleMode] ?? TRANSPORT_COLORS.bus}` }}>
-                      <svg className="w-4 h-4" fill={TRANSPORT_COLORS[stop.vehicleMode] ?? TRANSPORT_COLORS.bus} viewBox="0 0 24 24"><path d="M12 2C7.58 2 4 5.58 4 10c0 5.25 8 14 8 14s8-8.75 8-14c0-4.42-3.58-8-8-8zm0 11c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3z"/></svg>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-sm font-medium text-gray-900 dark:text-white truncate">{stop.name}</div>
-                      <div className="text-xs text-gray-500 dark:text-gray-400">{stop.code} • {stop.routes.length} routes</div>
-                    </div>
-                  </button>
-                ))}
-              </motion.div>
-            )}
           </div>
 
           {/* Calculate button */}
@@ -252,7 +269,7 @@ const TripPlannerComponent = memo(({ onClose, onPlanTrip }: TripPlannerProps) =>
             <button
               onClick={() => {}}
               disabled={!fromStop || !toStop || isCalculating}
-              className="w-full bg-primary-500 hover:bg-primary-600 disabled:opacity-50 text-white font-semibold py-3 rounded-xl transition-colors"
+              className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold py-2.5 rounded-xl transition-colors shadow-xs"
             >
               {isCalculating ? 'Calculating...' : fromStop && toStop ? 'Find Routes' : 'Select both locations'}
             </button>
@@ -414,16 +431,16 @@ function TripPlanCard({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       onClick={onSelect}
-      className={`w-full rounded-2xl border p-3 cursor-pointer transition-all ${
+      className={`w-full rounded-2xl border p-3.5 cursor-pointer transition-all backdrop-blur-md shadow-glass ${
         isSelected 
-          ? 'ring-2 ring-primary-500 bg-primary-50 dark:bg-primary-950/20 border-primary-500/30'
-          : 'border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800'
+          ? 'ring-2 ring-emerald-500/70 bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300/70 dark:border-emerald-700/60'
+          : 'bg-white/70 dark:bg-gray-800/65 border-white/60 dark:border-gray-700/50 hover:bg-white/90 dark:hover:bg-gray-800/85'
       }`}
     >
       <div className="flex items-start gap-3">
         {/* Route badge */}
         {route && (
-          <div className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0 text-white font-bold text-sm"
+          <div className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 text-white font-bold text-sm shadow-xs"
             style={{ backgroundColor: TRANSPORT_COLORS[route.mode as keyof typeof TRANSPORT_COLORS] ?? TRANSPORT_COLORS.bus }}>
             {route.shortName}
           </div>
@@ -431,11 +448,11 @@ function TripPlanCard({
 
         {/* Plan details */}
         <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between">
-            <span className="font-medium text-gray-900 dark:text-white truncate">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold text-gray-900 dark:text-white truncate">
               {route?.longName || 'Walking'}
             </span>
-            <span className="text-sm font-semibold text-primary-500 shrink-0">
+            <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded-lg tabular-nums shrink-0">
               {plan.totalDuration} min
             </span>
           </div>
@@ -486,7 +503,7 @@ function TripPlanCard({
         {/* Select button */}
         <button
           onClick={(e) => { e.stopPropagation(); onPlanTrip(); }}
-          className="shrink-0 ml-2 px-4 py-2 bg-primary-500 hover:bg-primary-600 text-white text-sm font-medium rounded-xl transition-colors"
+          className="shrink-0 ml-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl transition-colors shadow-xs"
         >
           Go
         </button>

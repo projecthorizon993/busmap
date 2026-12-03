@@ -82,20 +82,20 @@ const VehicleCard = memo(
 
     const delayClass =
       vehicle.delay > DELAY_LATE_THRESHOLD
-        ? 'text-red-500'
+        ? 'text-red-500 dark:text-red-400 font-medium'
         : vehicle.delay < DELAY_EARLY_THRESHOLD
-          ? 'text-green-500'
-          : 'text-gray-500 dark:text-gray-400';
+          ? 'text-emerald-600 dark:text-emerald-400 font-medium'
+          : 'text-emerald-600 dark:text-emerald-400';
 
     return (
       <div
-        className={`bg-white/60 dark:bg-gray-800/60 backdrop-blur-sm rounded-2xl p-2 min-[425px]:p-3 cursor-pointer hover:bg-white/80 dark:hover:bg-gray-700/80 border border-white/50 dark:border-gray-700/40 transition-all duration-150 shadow-glass ${isSelected ? 'ring-2 ring-primary-500/70 border-primary-300 dark:border-primary-600/60' : ''}`}
+        className={`bg-white/65 dark:bg-gray-800/60 backdrop-blur-md rounded-2xl p-2.5 min-[425px]:p-3 cursor-pointer hover:bg-white/85 dark:hover:bg-gray-800/80 active:scale-[0.99] border border-white/60 dark:border-gray-700/50 transition-all duration-150 shadow-glass ${isSelected ? 'ring-2 ring-emerald-500/70 border-emerald-300/70 dark:border-emerald-600/60' : ''}`}
         onClick={onCardClick}
       >
         <div className="flex items-center gap-3">
           {/* Route badge */}
           <div
-            className="w-10 h-10 min-[425px]:w-12 min-[425px]:h-12 rounded-xl flex items-center justify-center text-white font-bold text-sm shrink-0"
+            className="w-10 h-10 min-[425px]:w-11 min-[425px]:h-11 rounded-xl flex items-center justify-center text-white font-bold text-sm shrink-0 shadow-xs"
             style={{ backgroundColor: color }}
           >
             {vehicle.routeShortName}
@@ -104,18 +104,21 @@ const VehicleCard = memo(
           {/* Info */}
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
-              <span className="font-medium text-gray-900 dark:text-white truncate">
+              <span className="font-semibold text-gray-900 dark:text-white truncate">
                 {vehicle.headsign || 'Unknown destination'}
               </span>
             </div>
-            <div className="flex items-center gap-2 text-xs">
-              <span className={delayClass}>{formatDelay(vehicle.delay)}</span>
-              <span className="text-gray-400">•</span>
-              <span className="text-gray-500 dark:text-gray-400">{formatSpeed(vehicle.speed)}</span>
+            <div className="flex items-center gap-1.5 text-xs mt-0.5">
+              <span className="inline-flex items-center gap-1">
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className={delayClass}>{formatDelay(vehicle.delay)}</span>
+              </span>
+              <span className="text-gray-300 dark:text-gray-600">•</span>
+              <span className="text-gray-500 dark:text-gray-400 tabular-nums">{formatSpeed(vehicle.speed)}</span>
               {distance !== undefined && (
                 <>
-                  <span className="text-gray-400">•</span>
-                  <span className="text-gray-500 dark:text-gray-400">{formatDistance(distance)}</span>
+                  <span className="text-gray-300 dark:text-gray-600">•</span>
+                  <span className="text-gray-600 dark:text-gray-300 font-medium tabular-nums">{formatDistance(distance)}</span>
                 </>
               )}
             </div>
