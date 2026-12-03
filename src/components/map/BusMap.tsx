@@ -3,16 +3,14 @@ import Map, { Marker, Source, Layer, AttributionControl } from 'react-map-gl/map
 import type { LineLayerSpecification, CircleLayerSpecification, SymbolLayerSpecification, MapRef, ViewStateChangeEvent, MapLayerMouseEvent } from 'react-map-gl/maplibre';
 import { useLocationStore, useVehicleStore, useSubscriptionStore, useSettingsStore, useStopStore, useSubscribedStopStore } from '@/stores';
 import { extrapolate, interpolateVehicle, pruneInterpolationStates } from '@/lib/interpolation';
-import { getVehicleTerminusLabel, resolveRouteColor } from '@/lib';
+import { getVehicleTerminusLabel, resolveRouteColor, buildTripMapGeometry } from '@/lib';
 import type { TrackedVehicle, RoutePattern, Route, Stop } from '@/types';
 import { prefixRouteId } from '@/lib/routeId';
 import type { FeatureCollection, LineString, Polygon, Point, Feature } from 'geojson';
 import { TOP_BAR_HEIGHT, getVehicleTiming, getMarkerSizeScale } from '@/constants';
 
 import { MAP_STYLES } from '@/types';
-
-import { BusETAEstimate } from '@/lib/vinbus/busPositionEstimator';
-import { BusETAEstimate as BusETAEstimateComponent } from './BusETAEstimate';
+import type { TripPlan } from '../sheets/TripPlanner';
 
 // Create a composite vehicle marker image: heading arrow + colored circle.
 // The arrow and circle are baked into a single icon so `symbol-sort-key`
@@ -152,7 +150,7 @@ interface BusMapProps {
   nearbyRouteIds?: string[];
   onCameraActionsChange?: (actions: BusMapCameraActions | null) => void;
   onCameraStateChange?: (state: BusMapCameraState) => void;
-  estimatedBuses?: BusETAEstimate[];
+  activeTripPlan?: TripPlan | null;
 }
 
 const routeLineStyle: LineLayerSpecification = {
@@ -335,7 +333,7 @@ const createCirclePolygon = (lng: number, lat: number, radiusMeters: number, poi
   };
 };
 
-const BusMapComponent = ({ patterns, onVehicleClick, nearbyRadius, selectedVehicleId, onVehicleSelect, selectedRouteId, activatedRoute, onRouteSelect, bottomPadding = 200, nearbyStops, onStopClick, onStopDeselect, onRouteActivate, nearbyRouteIds, onCameraActionsChange, onCameraStateChange, estimatedBuses }: BusMapProps) => {
+const BusMapComponent = ({ patterns, onVehicleClick, nearbyRadius, selectedVehicleId, onVehicleSelect, selectedRouteId, activatedRoute, onRouteSelect, bottomPadding = 200, nearbyStops, onStopClick, onStopDeselect, onRouteActivate, nearbyRouteIds, onCameraActionsChange, onCameraStateChange, activeTripPlan }: BusMapProps) => {
   const mapRef = useRef<MapRef>(null);
   const { viewport, setViewport, pendingFlyTo, consumePendingFlyTo } = useLocationStore();
   const userLocation = useLocationStore((state) => state.userLocation);
@@ -350,20 +348,10 @@ const BusMapComponent = ({ patterns, onVehicleClick, nearbyRadius, selectedVehic
   const mapStyleUrl = useSettingsStore((state) => MAP_STYLES[state.mapStyle].url);
   const markerSizeScale = getMarkerSizeScale(markerSizeLevel);
 
-  const groupedEstimatedBuses = useMemo(() => {
-    if (!estimatedBuses?.length) return [];
-    const groups = new globalThis.Map<string, BusETAEstimate[]>();
-    for (const est of estimatedBuses) {
-      const key = `${est.estimatedLat.toFixed(4)},${est.estimatedLng.toFixed(4)}`;
-      const list = groups.get(key);
-      if (list) {
-        list.push(est);
-      } else {
-        groups.set(key, [est]);
-      }
-    }
-    return Array.from(groups.entries());
-  }, [estimatedBuses]);
+  const tripGeometry = useMemo(
+    () => (activeTripPlan ? buildTripMapGeometry(activeTripPlan, patterns ?? new globalThis.Map()) : null),
+    [activeTripPlan, patterns],
+  );
 
   // Stop store
   const selectedStop = useStopStore((state) => state.selectedStop);
@@ -1211,6 +1199,34 @@ const BusMapComponent = ({ patterns, onVehicleClick, nearbyRadius, selectedVehic
     }
   }, [bottomPadding]);
 
+  // Fit map bounds to active trip navigation path when a trip plan is activated
+  useEffect(() => {
+    const bounds = tripGeometry?.bounds;
+    if (!bounds || !mapRef.current) return;
+    const container = mapRef.current.getContainer();
+    const { width, height } = container.getBoundingClientRect();
+    const topPadding = Math.min(TOP_BAR_HEIGHT + 96, height * 0.35);
+    const maxBottomPadding = Math.max(24, height - topPadding - 80);
+    const sidePadding = Math.min(48, Math.max(20, width * 0.1));
+    try {
+      isAnimatingRef.current = true;
+      mapRef.current.fitBounds(bounds, {
+        padding: {
+          top: topPadding,
+          bottom: Math.min(Math.max(bottomPadding + 32, 80), maxBottomPadding),
+          left: sidePadding,
+          right: sidePadding,
+        },
+        duration: 900,
+      });
+      setTimeout(() => { isAnimatingRef.current = false; }, 900);
+    } catch {
+      isAnimatingRef.current = false;
+    }
+    // Only re-fit when activeTripPlan changes, not on every pattern/bottomPadding tick
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTripPlan]);
+
   // Fly to vehicle when selected from the map (no flyToLocation from list)
   useEffect(() => {
     if (!selectedVehicle || !mapRef.current) return;
@@ -1557,13 +1573,76 @@ const BusMapComponent = ({ patterns, onVehicleClick, nearbyRadius, selectedVehic
         <Layer {...vehicleMarkerStyle} />
       </Source>
 
-      {/* ETA-estimated bus markers (VinBus: no live GPS, position estimated from ETA/distance) */}
-      {groupedEstimatedBuses.map(([coordKey, group]) => (
-        <BusETAEstimateComponent
-          key={coordKey}
-          estimates={group}
-        />
-      ))}
+      {/* Active Trip Navigation lines & pins */}
+      {tripGeometry && (
+        <>
+          <Source id="active-trip-bus" type="geojson" data={tripGeometry.busCollection}>
+            <Layer
+              id="active-trip-bus-casing"
+              type="line"
+              paint={{
+                'line-color': '#ffffff',
+                'line-width': 9,
+                'line-opacity': 0.85,
+              }}
+              layout={{
+                'line-cap': 'round',
+                'line-join': 'round',
+              }}
+            />
+            <Layer
+              id="active-trip-bus-line"
+              type="line"
+              paint={{
+                'line-color': ['get', 'color'],
+                'line-width': 6,
+                'line-opacity': 0.95,
+              }}
+              layout={{
+                'line-cap': 'round',
+                'line-join': 'round',
+              }}
+            />
+          </Source>
+          <Source id="active-trip-walk" type="geojson" data={tripGeometry.walkCollection}>
+            <Layer
+              id="active-trip-walk-line"
+              type="line"
+              paint={{
+                'line-color': ['get', 'color'],
+                'line-width': 4,
+                'line-dasharray': [2, 2],
+                'line-opacity': 0.9,
+              }}
+              layout={{
+                'line-cap': 'round',
+                'line-join': 'round',
+              }}
+            />
+          </Source>
+          {tripGeometry.pins.map((pin, idx) => (
+            <Marker
+              key={`${pin.type}-${pin.stop.gtfsId}-${idx}`}
+              longitude={pin.stop.lon}
+              latitude={pin.stop.lat}
+              anchor="bottom"
+            >
+              <div
+                className={`px-2 py-0.5 rounded-full text-[11px] font-bold text-white shadow-float border-2 border-white flex items-center gap-1 ${
+                  pin.type === 'start'
+                    ? 'bg-emerald-500'
+                    : pin.type === 'end'
+                      ? 'bg-rose-500'
+                      : 'bg-amber-500'
+                }`}
+                title={pin.label}
+              >
+                <span>{pin.type === 'start' ? 'A' : pin.type === 'end' ? 'B' : '⇄'}</span>
+              </div>
+            </Marker>
+          ))}
+        </>
+      )}
 
       <AttributionControl position="bottom-right" compact={true} />
     </Map>

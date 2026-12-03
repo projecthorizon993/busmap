@@ -17,6 +17,7 @@ import {
   StarToggleButton,
   EtaNotification,
   TripPlanner,
+  type TripPlan,
 } from '@/components';
 import {
   useSettingsStore,
@@ -34,9 +35,9 @@ import { getProvider } from '@/lib/provider';
 import { VinBusHttpClient } from '@/lib/vinbus/client';
 import { StationService } from '@/lib/vinbus/stationService';
 import type { RegionCode } from '@/lib/vinbus/models';
-import { parseBusETAList, type BusETAEstimate } from '@/lib/vinbus/busPositionEstimator';
 import { initLogger, downloadLogs } from '@/lib/vinbus/logger';
 import type { Route, TrackedVehicle, BoundingBox, SubscribedRoute, Stop, StopDeparture, StopRoute } from '@/types';
+import { TRANSPORT_COLORS } from '@/types';
 import { prefixRouteId, stripRouteIdPrefix } from '@/lib/routeId';
 import {
   SHEET_MIN_HEIGHT,
@@ -98,50 +99,6 @@ const FollowOffIcon = () => (
     />
   </svg>
 );
-
-// Wait time display for nearest approaching bus
-interface WaitTimeDisplayProps {
-  etaSeconds: number | null;
-  stopName: string | null;
-  routeShortName: string | null;
-}
-
-const WaitTimeDisplay: React.FC<WaitTimeDisplayProps> = ({
-  etaSeconds, stopName, routeShortName,
-}) => {
-  if (!etaSeconds || etaSeconds <= 0) return null;
-
-  const minutes = Math.floor(etaSeconds / 60);
-  const seconds = etaSeconds % 60;
-  const etaText = minutes > 0
-    ? `${minutes}'${seconds.toString().padStart(2, '0')}"`
-    : `${seconds}"`;
-
-  return (
-    <div className="fixed bottom-24 left-4 right-20 max-w-md z-30 flex items-center gap-3 rounded-2xl bg-white/88 dark:bg-gray-900/88 backdrop-blur-xl border border-white/60 dark:border-gray-700/60 ring-1 ring-black/5 dark:ring-white/10 px-3.5 py-2.5 shadow-float">
-      <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500/15 to-teal-500/15 dark:from-emerald-500/25 dark:to-teal-500/25 border border-emerald-500/20 flex items-center justify-center text-emerald-700 dark:text-emerald-300 font-bold text-sm shrink-0">
-        🚌
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1.5">
-          <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-          <span className="text-sm font-semibold text-gray-900 dark:text-white truncate">
-            {routeShortName} → {stopName}
-          </span>
-        </div>
-        <div className="text-xs text-gray-600 dark:text-gray-400 tabular-nums mt-0.5">
-          Arriving in <span className="font-semibold text-emerald-600 dark:text-emerald-400">{etaText}</span>
-        </div>
-      </div>
-      <div className="w-20 h-2 bg-gray-200/80 dark:bg-gray-700/80 rounded-full overflow-hidden shrink-0">
-        <div
-          className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-1000"
-          style={{ width: `${Math.min(100, Math.max(2, (1 - etaSeconds / 600) * 100))}%` }}
-        />
-      </div>
-    </div>
-  );
-};
 
 
 
@@ -247,6 +204,7 @@ const App = () => {
   initLogger();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [showTripPlanner, setShowTripPlanner] = useState(false);
+  const [activeTripPlan, setActiveTripPlan] = useState<TripPlan | null>(null);
   const [activeTab, setActiveTab] = useState<SheetTab>(loadSavedTab);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
@@ -658,70 +616,6 @@ const App = () => {
     void fetchStations();
     return () => { cancelled = true; };
   }, [provider.id, vinbusCoords, stationService, detectedRegion, VIETNAM_PROXY_BASE]);
-
-  // Estimated buses on map: poll estimate_bus_to_station for each nearby station
-  const [estimatedBuses, setEstimatedBuses] = useState<BusETAEstimate[]>([]);
-  const etaPollRef = useRef<ReturnType<typeof setInterval>>(null);
-
-  useEffect(() => {
-    // Only poll for estimated buses when using vietnam provider and we have stations
-    if (provider.id !== 'vietnam' || vinbusStations.length === 0 || !vinbusCoords) {
-      if (etaPollRef.current) {
-        clearInterval(etaPollRef.current);
-        etaPollRef.current = null;
-      }
-      return;
-    }
-
-    let cancelled = false;
-    const regionCode = (detectedRegion || (import.meta.env.VITE_VINBUS_DEFAULT_REGION ?? 'hn')) as RegionCode;
-
-    const fetchEstimates = async () => {
-      const targetStations = vinbusStations.slice(0, 15);
-      const results = await Promise.allSettled(
-        targetStations.map(async (station) => {
-          const raw = await stationService.getEstimatedArrivals(
-            station.gtfsId, regionCode, 1, 0,
-          );
-          if (!Array.isArray(raw)) return [];
-          return parseBusETAList(
-            raw,
-            [], // No route geometry available from estimate_bus_to_station alone; position will be at stop
-            station.lat, station.lon, station.name,
-          );
-        }),
-      );
-      if (cancelled) return;
-      const allEstimates: BusETAEstimate[] = [];
-      for (const res of results) {
-        if (res.status === 'fulfilled') {
-          allEstimates.push(...res.value);
-        }
-      }
-      setEstimatedBuses(allEstimates);
-    };
-
-    void fetchEstimates();
-    etaPollRef.current = setInterval(fetchEstimates, 10_000);
-    return () => {
-      cancelled = true;
-      if (etaPollRef.current) clearInterval(etaPollRef.current);
-      etaPollRef.current = null;
-    };
-  }, [provider.id, vinbusCoords, vinbusStations, stationService, detectedRegion]);
-
-  // Compute nearest approaching bus for persistent wait-time display
-  const nearestEstimatedBus = useMemo(() => {
-    if (!estimatedBuses || estimatedBuses.length === 0) return null;
-    const approaching = estimatedBuses.filter((e) => e.etaSeconds > 0 && e.etaSeconds <= 600);
-    if (approaching.length === 0) return null;
-    approaching.sort((a, b) => a.etaSeconds - b.etaSeconds);
-    return {
-      routeShortName: approaching[0].routeNo,
-      stopName: approaching[0].stopName,
-      etaSeconds: approaching[0].etaSeconds,
-    };
-  }, [estimatedBuses]);
 
   // ETA proximity monitoring: notify when a bus is within ~100s of a nearby stop
   const handleEtaNotify = useCallback(
@@ -1172,8 +1066,16 @@ const App = () => {
     for (const id of selectedStopRouteIds) ids.add(id);
     // Include nearby routes when enabled
     for (const id of nearbyRouteIds) ids.add(id);
+    // Include active trip navigation bus legs
+    if (activeTripPlan) {
+      for (const leg of activeTripPlan.legs) {
+        if (leg.mode === 'bus' && leg.route?.gtfsId) {
+          ids.add(leg.route.gtfsId);
+        }
+      }
+    }
     return Array.from(ids);
-  }, [subscribedRoutes, selectedVehicleRouteId, selectedRouteId, selectedStopRouteIds, nearbyRouteIds]);
+  }, [subscribedRoutes, selectedVehicleRouteId, selectedRouteId, selectedStopRouteIds, nearbyRouteIds, activeTripPlan]);
   const { data: patterns } = useRoutePatterns(routeIds);
 
   const selectedRoute = useMemo(
@@ -1295,13 +1197,61 @@ const App = () => {
         />
       )}
 
-      {/* Persistent wait-time display for nearest approaching bus */}
-      {nearestEstimatedBus && (
-        <WaitTimeDisplay
-          routeShortName={nearestEstimatedBus.routeShortName}
-          stopName={nearestEstimatedBus.stopName}
-          etaSeconds={nearestEstimatedBus.etaSeconds}
-        />
+      {/* Active Trip Navigation HUD */}
+      {activeTripPlan && (
+        <div
+          className="fixed top-16 left-4 right-4 max-w-md mx-auto z-40 rounded-2xl bg-white/90 dark:bg-gray-900/90 backdrop-blur-xl border border-white/60 dark:border-gray-700/60 ring-1 ring-emerald-500/25 p-3.5 shadow-float"
+          role="region"
+          aria-label="Active navigation"
+        >
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="relative flex h-2.5 w-2.5 shrink-0 items-center justify-center">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+              </span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 truncate">
+                Active Navigation
+              </span>
+              <span className="shrink-0 px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-bold tabular-nums">
+                {activeTripPlan.totalMinutes} min
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTripPlan(null)}
+              aria-label="End navigation"
+              className="shrink-0 px-2.5 py-1 rounded-xl bg-gray-100 hover:bg-red-50 dark:bg-gray-800 dark:hover:bg-red-900/30 text-gray-700 hover:text-red-600 dark:text-gray-200 dark:hover:text-red-400 text-xs font-semibold transition-colors"
+            >
+              End
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            {activeTripPlan.legs.map((leg, idx) => (
+              <div key={idx} className="inline-flex items-center gap-1.5">
+                {idx > 0 && <span className="text-gray-400 dark:text-gray-500">→</span>}
+                {leg.mode === 'walk' ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-medium">
+                    <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7a2 2 0 11-4 0 2 2 0 014 0zM9 21l2-6 3 3v3m-4-9l2-3 3 2 2-1" />
+                    </svg>
+                    <span>Walk {leg.distanceMeters < 1000 ? `${Math.round(leg.distanceMeters)} m` : `${(leg.distanceMeters / 1000).toFixed(1)} km`}</span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-xl bg-gray-100/90 dark:bg-gray-800/90 text-gray-800 dark:text-gray-100 font-medium">
+                    <span
+                      className="px-1.5 py-0.5 rounded-md text-[10px] font-bold text-white shrink-0"
+                      style={{ backgroundColor: TRANSPORT_COLORS[leg.route?.mode ?? 'bus'] }}
+                    >
+                      {leg.route?.shortName ?? 'Bus'}
+                    </span>
+                    <span className="truncate max-w-[140px]">Take Bus {leg.route?.shortName}</span>
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
       )}
 
       {/* Map */}
@@ -1321,7 +1271,7 @@ const App = () => {
         nearbyRouteIds={nearbyRouteIds}
         onCameraActionsChange={setMapCameraActions}
         onCameraStateChange={setMapCameraState}
-        estimatedBuses={estimatedBuses}
+        activeTripPlan={activeTripPlan}
       />
 
       {/* Status bar with search */}
@@ -1675,6 +1625,9 @@ const App = () => {
           <TripPlanner
             onClose={() => setShowTripPlanner(false)}
             onPlanTrip={(fromStop, _toStop, route, plan) => {
+              if (plan) {
+                setActiveTripPlan(plan);
+              }
               const firstBusRoute = route ?? plan?.legs.find((leg) => leg.mode === 'bus' && leg.route)?.route;
               if (firstBusRoute) handleActivateRoute(firstBusRoute);
               useLocationStore.getState().flyToLocation(fromStop.lat, fromStop.lon, 15);

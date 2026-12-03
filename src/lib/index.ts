@@ -9,3 +9,5 @@ export { APP_VERSION, fetchDeployedAppVersion, getDeployedAppVersionStatus } fro
 export type { DeployedAppVersionStatus } from './version';
 export { computeDepartureCountdown, computeAllDepartureCountdowns, findMatchingVehicle, calculateETA } from './departureCountdown';
 export type { DepartureCountdown } from './departureCountdown';
+export { buildTripMapGeometry, sliceBusLegCoordinates } from './tripGeometry';
+export type { TripGeoJsonFeature, TripMapGeometry, TripPin } from './tripGeometry';

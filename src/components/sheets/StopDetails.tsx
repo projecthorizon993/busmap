@@ -239,13 +239,13 @@ const StopDetailsComponent = ({ stop, onBack, onDepartureClick, onReCenter, onRo
       )}
       {isLoading ? (
         <div className="flex flex-col items-center justify-center py-8 text-center">
-          <div className="w-8 h-8 mb-4 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
+          <div className="w-8 h-8 mb-4 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
           <p className="text-sm text-gray-500 dark:text-gray-400">Loading timetable...</p>
         </div>
       ) : isError && !timetable ? (
         <div className="py-8 text-center text-sm text-gray-500 dark:text-gray-400" role="status">
           <p>Timetable is temporarily unavailable.</p>
-          <button type="button" onClick={() => void refetch()} className="mt-3 text-primary-500 underline">Try again</button>
+          <button type="button" onClick={() => void refetch()} className="mt-3 text-emerald-600 dark:text-emerald-400 font-medium underline">Try again</button>
         </div>
       ) : sortedDepartures.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-8 text-center">
