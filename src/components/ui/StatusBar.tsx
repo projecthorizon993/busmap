@@ -5,7 +5,7 @@ import { useRoutes, getStopTermini, normalizeMode, resolveRouteColor } from '@/l
 import type { Route, TransportMode, Stop, StopRoute } from '@/types';
 import { TRANSPORT_COLORS } from '@/types';
 import { StarToggleButton } from './StarToggleButton';
-import { TripPlanner } from './TripPlanner';
+import { TripPlanner } from '../sheets/TripPlanner';
 
 interface StatusBarProps {
   onActivateRoute?: (route: Route) => void;

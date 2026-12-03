@@ -15,6 +15,7 @@ import {
   SettingsPanel,
   UpdateToast,
   StarToggleButton,
+  EtaNotification,
 } from '@/components';
 import {
   useSettingsStore,
@@ -27,8 +28,7 @@ import {
 } from '@/stores';
 import { findMatchingVehicle, haversineDistance, mqttService, resolveRouteColor, useNow, useRoutePatterns, useStops } from '@/lib';
 import { ROUTE_PATTERNS_CACHE_KEY, getCachedRoutes, getCachedStops } from '@/lib/api';
-import { EtaNotification } from '@/components/EtaNotification';
-import { useEtaProximityMonitor } from '@/components/useEtaProximityMonitor';
+import { useEtaProximityMonitor } from '@/hooks/useEtaProximityMonitor';
 import { getProvider } from '@/lib/provider';
 import { VinBusHttpClient } from '@/lib/vinbus/client';
 import { StationService } from '@/lib/vinbus/stationService';

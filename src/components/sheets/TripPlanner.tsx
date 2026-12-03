@@ -4,6 +4,7 @@ import type { Stop, Route } from '@/types';
 import { TRANSPORT_COLORS } from '@/types';
 import { useRoutes, useStops } from '@/lib';
 import { haversineDistance } from '@/lib';
+import { useLocationStore, requestUserLocation } from '@/stores';
 
 interface TripPlannerProps {
   onClose: () => void;
@@ -13,6 +14,7 @@ interface TripPlannerProps {
 const TripPlannerComponent = memo(({ onClose, onPlanTrip }: TripPlannerProps) => {
   const { data: allRoutes } = useRoutes();
   const { data: allStops } = useStops();
+  const userLocation = useLocationStore((state) => state.userLocation);
   
   const [fromStop, setFromStop] = useState<Stop | null>(null);
   const [toStop, setToStop] = useState<Stop | null>(null);
@@ -24,17 +26,54 @@ const TripPlannerComponent = memo(({ onClose, onPlanTrip }: TripPlannerProps) =>
   const [plans, setPlans] = useState<TripPlan[]>([]);
   const [isCalculating, setIsCalculating] = useState(false);
 
-  // Search stops
+  // Search stops - deduplicate by physical location (name + coords rounded)
   const searchStops = useCallback((query: string) => {
     if (!allStops || !query.trim()) return [];
     const q = query.toLowerCase().trim();
-    return allStops
-      .filter(s => s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q))
-      .slice(0, 10);
+    const matches = allStops
+      .filter(s => s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q));
+    
+    // Deduplicate by physical location (name + rounded coordinates)
+    const seen = new Map<string, Stop>();
+    for (const stop of matches) {
+      const key = `${stop.name.toLowerCase()}|${stop.lat.toFixed(4)}|${stop.lon.toFixed(4)}`;
+      const existing = seen.get(key);
+      if (!existing || stop.routes.length > existing.routes.length) {
+        // Keep the one with more routes (more complete)
+        seen.set(key, stop);
+      }
+    }
+    return Array.from(seen.values()).slice(0, 10);
   }, [allStops]);
 
   const fromResults = useMemo(() => searchStops(fromQuery), [fromQuery, searchStops]);
   const toResults = useMemo(() => searchStops(toQuery), [toQuery, searchStops]);
+
+  // Find nearest stop to user location
+  const useMyLocation = useCallback(async () => {
+    if (!userLocation) {
+      try {
+        await requestUserLocation();
+      } catch {
+        return;
+      }
+    }
+    if (!userLocation || !allStops) return;
+    
+    let nearest = allStops[0];
+    let minDist = haversineDistance(userLocation.latitude, userLocation.longitude, nearest.lat, nearest.lon);
+    
+    for (const stop of allStops) {
+      const dist = haversineDistance(userLocation.latitude, userLocation.longitude, stop.lat, stop.lon);
+      if (dist < minDist) {
+        minDist = dist;
+        nearest = stop;
+      }
+    }
+    setFromStop(nearest);
+    setFromQuery(nearest.name);
+    setShowFromResults(false);
+  }, [userLocation, allStops]);
 
   // Calculate trip plans when both stops selected
   useEffect(() => {
@@ -96,6 +135,18 @@ const TripPlannerComponent = memo(({ onClose, onPlanTrip }: TripPlannerProps) =>
                 placeholder="Search start location..."
                 className="flex-1 bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500"
               />
+              <button
+                type="button"
+                onClick={useMyLocation}
+                disabled={!userLocation && !allStops}
+                className="shrink-0 w-10 h-10 rounded-xl bg-primary-500 hover:bg-primary-600 text-white flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                title={userLocation ? "Use my location" : "Enable location access"}
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+              </button>
             </div>
             {fromStop && (
               <div className="mt-1 ml-10 text-sm text-gray-500 dark:text-gray-400">

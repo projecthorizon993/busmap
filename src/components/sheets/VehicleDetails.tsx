@@ -1,11 +1,11 @@
-import { DetailHeader, detailActionClass } from './DetailLayout';
-import { DetailBackButton } from './DetailBackButton';
+import { DetailHeader, detailActionClass } from '../ui/DetailLayout';
+import { DetailBackButton } from '../ui/DetailBackButton';
 import { useMemo, useState } from 'react';
 import type { Route, Stop, TrackedVehicle, VehicleTripStop } from '@/types';
 import { useLocationStore, useSettingsStore, useSubscriptionStore } from '@/stores';
 import { haversineDistance, resolveRouteColor, useNow, useVehicleTrip } from '@/lib';
 import { DELAY_EARLY_THRESHOLD, DELAY_LATE_THRESHOLD, MPS_TO_KMPH, getVehicleTiming } from '@/constants';
-import { StarIcon } from './StarToggleButton';
+import { StarIcon } from '../ui/StarToggleButton';
 import { prefixRouteId, stripRouteIdPrefix } from '@/lib/routeId';
 import { getProvider } from '@/lib/provider';
 

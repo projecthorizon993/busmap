@@ -4,7 +4,7 @@ import type { Stop } from '@/types';
 import { TRANSPORT_COLORS } from '@/types';
 import { useStopStore, useSubscribedStopStore, useLocationStore } from '@/stores';
 import { getStopTermini, haversineDistance } from '@/lib';
-import { StarToggleButton } from './StarToggleButton';
+import { StarToggleButton } from '../ui/StarToggleButton';
 import { KM_IN_METERS } from '@/constants';
 
 interface NearbyStopsProps {

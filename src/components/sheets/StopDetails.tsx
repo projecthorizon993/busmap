@@ -1,11 +1,11 @@
-import { DetailHeader, DistanceFromYou, detailActionClass } from './DetailLayout';
-import { DetailBackButton } from './DetailBackButton';
+import { DetailHeader, DistanceFromYou, detailActionClass } from '../ui/DetailLayout';
+import { DetailBackButton } from '../ui/DetailBackButton';
 import { memo, useMemo, useEffect } from 'react';
 import type { Route, Stop, StopDeparture } from '@/types';
 import { TRANSPORT_COLORS } from '@/types';
 import { useStopStore, useSubscribedStopStore, useVehicleStore } from '@/stores';
 import { useNow, useStopTimetable, getStopTermini, computeAllDepartureCountdowns } from '@/lib';
-import { StarIcon } from './StarToggleButton';
+import { StarIcon } from '../ui/StarToggleButton';
 import { getProvider } from '@/lib/provider';
 
 interface StopDetailsProps {

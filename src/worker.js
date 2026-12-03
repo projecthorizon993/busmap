@@ -50,12 +50,15 @@ async function fetchVinBus(path, env) {
   return decryptMessage(text, env.VITE_VIETNAM_DECRYPT_KEY || 'ViNbus2o21#K3(y)th3BUSNiElectric');
 }
 
-// Build a mapping from (lat, lng) rounded to 4 decimals -> ETA stationId
+// Build a mapping from stationId -> ETA stationId (they match directly)
 async function buildEtaStationMapping(env) {
   const cache = caches.default;
-  const cacheKey = new Request('https://busmap-cache/eta-station-mapping');
+  const cacheKey = new Request('https://busmap-cache/eta-station-mapping-v2');
   const cached = await cache.match(cacheKey);
-  if (cached) return cached.json();
+  if (cached) {
+    const entries = await cached.json();
+    return new Map(entries);
+  }
 
   try {
     const stationList = await fetchVinBus('/client/station/list?regionCode=hn', env);
@@ -63,13 +66,10 @@ async function buildEtaStationMapping(env) {
 
     const mapping = new Map();
     for (const s of stationList) {
-      const lat = typeof s.lat === 'number' ? s.lat : Number(s.lat);
-      const lng = typeof s.lng === 'number' ? s.lng : Number(s.lng);
       const stationId = s.stationId;
-      if (Number.isFinite(lat) && Number.isFinite(lng) && stationId) {
-        // Round to 4 decimals (~11m) for matching
-        const key = `${lat.toFixed(4)},${lng.toFixed(4)}`;
-        mapping.set(key, stationId);
+      if (stationId) {
+        // stationId from station list matches route detail stationId directly
+        mapping.set(String(stationId), stationId);
       }
     }
 
@@ -86,7 +86,7 @@ async function buildEtaStationMapping(env) {
 
 async function getRoutes(region, env, ctx) {
   const cache = caches.default;
-  const cacheKey = new Request(`https://busmap-cache/api/routes?region=${region}`);
+  const cacheKey = new Request(`https://busmap-cache/api/routes?region=${region}&v=2`);
   const cached = await cache.match(cacheKey);
   if (cached) return cached.json();
 
@@ -108,17 +108,19 @@ async function getRoutes(region, env, ctx) {
 
 async function getStops(region, env, ctx) {
   const cache = caches.default;
-  const cacheKey = new Request(`https://busmap-cache/api/stops?region=${region}`);
+  const cacheKey = new Request(`https://busmap-cache/api/stops?region=${region}&v=7`);
   const cached = await cache.match(cacheKey);
-  if (cached) return cached.json();
+  if (cached) {
+    return cached.json();
+  }
 
   // Build ETA station mapping
   const etaMapping = await buildEtaStationMapping(env);
 
   const routes = await getRoutes(region, env, ctx);
   const stationsById = new Map();
-  // Cap to 45 routes to stay safely below Cloudflare's 50-subrequest limit per invocation
-  for (const route of routes.slice(0, 45)) {
+  // Cap to 20 routes to stay well below Cloudflare's 50-subrequest limit per invocation
+  for (const route of routes.slice(0, 20)) {
     try {
       const detail = await fetchVinBus(`/client/route/detail?routeId=${route._routeId}&regionCode=${region}`, env);
       const stations = Array.isArray(detail?.stations) ? detail.stations : [];
@@ -133,9 +135,8 @@ async function getStops(region, env, ctx) {
         if (existing) {
           if (!existing.routes.some((r) => r.gtfsId === route.gtfsId)) existing.routes.push(routeEntry);
         } else {
-          // Look up ETA stationId by lat/lng
-          const etaKey = `${lat.toFixed(4)},${lon.toFixed(4)}`;
-          const etaStationId = etaMapping.get(etaKey);
+          // Look up ETA stationId by stationId (direct match)
+          const etaStationId = etaMapping.get(String(stationId));
           stationsById.set(key, {
             gtfsId: key,
             name: String(s.stationName ?? s.name ?? key),
@@ -149,7 +150,7 @@ async function getStops(region, env, ctx) {
         }
       }
     } catch (e) {
-      // skip
+      console.error('Error fetching route detail:', e.message);
     }
     await sleep(100);
   }
@@ -201,17 +202,10 @@ export default {
 
     if (path === '/api/stops') {
       const cache = caches.default;
-      const cacheKey = new Request(`https://busmap-cache/api/stops?region=${encodeURIComponent(region)}`);
+      const cacheKey = new Request(`https://busmap-cache/api/stops?region=${encodeURIComponent(region)}&v=7`);
       const cached = await cache.match(cacheKey);
       if (cached) return cached;
       try {
-        if (region === 'hn') {
-          const res = await fetch(`${origin}/data/vn-stops.json`);
-          const text = await res.text();
-          const response = new Response(text, { status: res.status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=86400', ...CORS_HEADERS } });
-          if (res.ok) await cache.put(cacheKey, response.clone());
-          return response;
-        }
         const stops = await getStops(region, env, ctx);
         return new Response(JSON.stringify(stops), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=86400', ...CORS_HEADERS } });
       } catch (error) {
@@ -222,7 +216,7 @@ export default {
     if (path === '/api/eta') {
       let stationId = url.searchParams.get('stationId');
       const gtfsId = url.searchParams.get('gtfsId');
-      
+
       // If gtfsId provided, look up the stop and get its etaStationId
       if (!stationId && gtfsId) {
         const stops = await getStops(region, env, ctx);
@@ -231,11 +225,11 @@ export default {
           stationId = String(stop.etaStationId);
         }
       }
-      
+
       if (!stationId) {
         return new Response(JSON.stringify({ error: 'stationId or gtfsId required' }), { status: 400, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } });
       }
-      
+
       const vinbusPath = `/client/station/estimate_bus_to_station?regionCode=${encodeURIComponent(region)}&stationId=${encodeURIComponent(stationId)}&group=${encodeURIComponent(url.searchParams.get('group') || '1')}&isInternalStation=${encodeURIComponent(url.searchParams.get('isInternalStation') || '0')}`;
       const vinbusUrl = new URL(`${env.VINBUS_API_BASE}${vinbusPath}`);
       try {

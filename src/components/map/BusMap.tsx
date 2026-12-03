@@ -12,7 +12,7 @@ import { TOP_BAR_HEIGHT, getVehicleTiming, getMarkerSizeScale } from '@/constant
 import { MAP_STYLES } from '@/types';
 
 import { BusETAEstimate } from '@/lib/vinbus/busPositionEstimator';
-import { BusETAEstimate as BusETAEstimateComponent } from '@/components/BusETAEstimate';
+import { BusETAEstimate as BusETAEstimateComponent } from './BusETAEstimate';
 
 // Create a composite vehicle marker image: heading arrow + colored circle.
 // The arrow and circle are baked into a single icon so `symbol-sort-key`

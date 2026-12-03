@@ -20,9 +20,13 @@ const appVersionAsset: PluginOption = {
 // Cloudflare Pages serves from root, local dev uses /
 const base = '/';
 
+// Allow test or build env to override the provider at build time
+const testTransitProvider = process.env.VITE_TRANSIT_PROVIDER_TEST || process.env.VITE_TRANSIT_PROVIDER || 'vietnam';
+
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(appVersion),
+    'import.meta.env.VITE_TRANSIT_PROVIDER': JSON.stringify(testTransitProvider),
   },
   base,
   plugins: [

@@ -1,10 +1,10 @@
-import { DetailHeader, detailActionClass } from './DetailLayout';
-import { DetailBackButton } from './DetailBackButton';
+import { DetailHeader, detailActionClass } from '../ui/DetailLayout';
+import { DetailBackButton } from '../ui/DetailBackButton';
 import type { Route, RoutePattern, SubscribedRoute, TrackedVehicle } from '@/types';
 import { useSettingsStore } from '@/stores';
 import { resolveRouteColor } from '@/lib';
 import { DELAY_EARLY_THRESHOLD, DELAY_LATE_THRESHOLD, EARTH_RADIUS_M, KM_IN_METERS, MPS_TO_KMPH } from '@/constants';
-import { StarIcon } from './StarToggleButton';
+import { StarIcon } from '../ui/StarToggleButton';
 import { stripRouteIdPrefix } from '@/lib/routeId';
 
 interface RouteDetailsProps {

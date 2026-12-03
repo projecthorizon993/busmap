@@ -1,7 +1,7 @@
 import { memo, useMemo, useCallback } from 'react';
 import type { TrackedVehicle } from '@/types';
 import { useVehicleStore, useSubscriptionStore, useLocationStore, useSettingsStore } from '@/stores';
-import { StarToggleButton } from './StarToggleButton';
+import { StarToggleButton } from '../ui/StarToggleButton';
 import { resolveRouteColor } from '@/lib';
 import { prefixRouteId } from '@/lib/routeId';
 import {
