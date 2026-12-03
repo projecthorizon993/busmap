@@ -6,9 +6,26 @@ import { useRoutes, useStops } from '@/lib';
 import { haversineDistance } from '@/lib';
 import { useLocationStore, requestUserLocation } from '@/stores';
 
+export interface TripLeg {
+  mode: 'bus' | 'walk';
+  fromStop: Stop;
+  toStop: Stop;
+  route?: Route;
+  distanceMeters: number;
+  durationMinutes: number;
+}
+
+export interface TripPlan {
+  id: string;
+  legs: TripLeg[];
+  totalMinutes: number;
+  transfers: number;
+  walkMeters: number;
+}
+
 interface TripPlannerProps {
   onClose: () => void;
-  onPlanTrip: (fromStop: Stop, toStop: Stop, route: Route, pattern?: unknown) => void;
+  onPlanTrip: (fromStop: Stop, toStop: Stop, route?: Route, plan?: TripPlan) => void;
 }
 
 const TripPlannerComponent = memo(({ onClose, onPlanTrip }: TripPlannerProps) => {
@@ -51,20 +68,22 @@ const TripPlannerComponent = memo(({ onClose, onPlanTrip }: TripPlannerProps) =>
 
   // Find nearest stop to user location
   const useMyLocation = useCallback(async () => {
-    if (!userLocation) {
+    let loc = useLocationStore.getState().userLocation;
+    if (!loc) {
       try {
         await requestUserLocation();
+        loc = useLocationStore.getState().userLocation;
       } catch {
         return;
       }
     }
-    if (!userLocation || !allStops) return;
-    
+    if (!loc || !allStops || allStops.length === 0) return;
+
     let nearest = allStops[0];
-    let minDist = haversineDistance(userLocation.latitude, userLocation.longitude, nearest.lat, nearest.lon);
-    
+    let minDist = haversineDistance(loc.latitude, loc.longitude, nearest.lat, nearest.lon);
+
     for (const stop of allStops) {
-      const dist = haversineDistance(userLocation.latitude, userLocation.longitude, stop.lat, stop.lon);
+      const dist = haversineDistance(loc.latitude, loc.longitude, stop.lat, stop.lon);
       if (dist < minDist) {
         minDist = dist;
         nearest = stop;
@@ -73,7 +92,7 @@ const TripPlannerComponent = memo(({ onClose, onPlanTrip }: TripPlannerProps) =>
     setFromStop(nearest);
     setFromQuery(nearest.name);
     setShowFromResults(false);
-  }, [userLocation, allStops]);
+  }, [allStops]);
 
   // Calculate trip plans when both stops selected
   useEffect(() => {
@@ -85,13 +104,13 @@ const TripPlannerComponent = memo(({ onClose, onPlanTrip }: TripPlannerProps) =>
     }
 
     setIsCalculating(true);
-    
+
     // Debounce calculation
     const timeout = setTimeout(() => {
-      const calculated = calculateTripPlans(fromStop, toStop, allRoutes);
+      const calculated = calculateTripPlans(fromStop, toStop, allRoutes, allStops);
       setPlans(calculated);
       setIsCalculating(false);
-    }, 300);
+    }, 150);
 
     return () => clearTimeout(timeout);
   }, [fromStop, toStop, allRoutes, allStops]);
@@ -267,7 +286,13 @@ const TripPlannerComponent = memo(({ onClose, onPlanTrip }: TripPlannerProps) =>
           {/* Calculate button */}
           {(fromStop || toStop) && (
             <button
-              onClick={() => {}}
+              type="button"
+              onClick={() => {
+                if (fromStop && toStop && allRoutes && allStops) {
+                  setPlans(calculateTripPlans(fromStop, toStop, allRoutes, allStops));
+                  setIsCalculating(false);
+                }
+              }}
               disabled={!fromStop || !toStop || isCalculating}
               className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold py-2.5 rounded-xl transition-colors shadow-xs"
             >
@@ -290,15 +315,18 @@ const TripPlannerComponent = memo(({ onClose, onPlanTrip }: TripPlannerProps) =>
           {fromStop && toStop && plans.length > 0 && (
             <div className="space-y-3">
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Route Options</h3>
-              {plans.map((plan, idx) => (
-                <TripPlanCard
-                  key={idx}
-                  plan={plan}
-                  isSelected={selectedPlan?.id === plan.id}
-                  onSelect={() => setSelectedPlan(plan)}
-                  onPlanTrip={() => { const r = plan.legs[0].route; if (r) onPlanTrip(fromStop!, toStop!, r, plan.legs[0].pattern); }}
-                />
-              ))}
+              {plans.map((plan) => {
+                const firstBusLeg = plan.legs.find((l) => l.mode === 'bus');
+                return (
+                  <TripPlanCard
+                    key={plan.id}
+                    plan={plan}
+                    isSelected={selectedPlan?.id === plan.id}
+                    onSelect={() => setSelectedPlan(plan)}
+                    onPlanTrip={() => onPlanTrip(fromStop, toStop, firstBusLeg?.route, plan)}
+                  />
+                );
+              })}
             </div>
           )}
 
@@ -317,114 +345,213 @@ const TripPlannerComponent = memo(({ onClose, onPlanTrip }: TripPlannerProps) =>
   );
 });
 
-// Trip plan calculation logic
-interface TripPlan {
-  id: string;
-  legs: TripLeg[];
-  totalDuration: number;
-  walkDistance: number;
-  transfers: number;
-}
+const WALK_SPEED_MPM = 75; // ~4.5 km/h
+const BUS_SPEED_MPM = 333; // ~20 km/h
+const PURE_WALK_MAX_M = 800;
+const WALK_CONNECT_MAX_M = 500;
+const MIN_WALK_LEG_M = 15;
 
-interface TripLeg {
-  type: 'walk' | 'ride';
-  from: Stop;
-  to: Stop;
-  route?: Route;
-  pattern?: unknown;
-  duration: number;
-  distance: number;
-}
+const formatWalkDist = (meters: number): string =>
+  meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1)} km`;
+
+const makeWalkLeg = (fromStop: Stop, toStop: Stop, distanceMeters: number): TripLeg => ({
+  mode: 'walk',
+  fromStop,
+  toStop,
+  distanceMeters: Math.round(distanceMeters),
+  durationMinutes: Math.max(1, Math.round(distanceMeters / WALK_SPEED_MPM)),
+});
+
+const makeBusLeg = (fromStop: Stop, toStop: Stop, route: Route): TripLeg => {
+  const dist = haversineDistance(fromStop.lat, fromStop.lon, toStop.lat, toStop.lon);
+  return {
+    mode: 'bus',
+    fromStop,
+    toStop,
+    route: {
+      gtfsId: route.gtfsId,
+      shortName: route.shortName,
+      longName: route.longName,
+      mode: (route.mode ?? 'bus') as Route['mode'],
+    },
+    distanceMeters: Math.round(dist),
+    durationMinutes: Math.max(2, Math.round(dist / BUS_SPEED_MPM)),
+  };
+};
+
+const summarizePlan = (id: string, legs: TripLeg[]): TripPlan => {
+  const totalMinutes = legs.reduce((sum, l) => sum + l.durationMinutes, 0);
+  const walkMeters = legs.filter((l) => l.mode === 'walk').reduce((sum, l) => sum + l.distanceMeters, 0);
+  const busCount = legs.filter((l) => l.mode === 'bus').length;
+  return {
+    id,
+    legs,
+    totalMinutes,
+    transfers: Math.max(0, busCount - 1),
+    walkMeters,
+  };
+};
 
 function calculateTripPlans(
   fromStop: Stop,
   toStop: Stop,
-  allRoutes: Route[]
+  allRoutes: Route[],
+  allStops: Stop[],
 ): TripPlan[] {
   const plans: TripPlan[] = [];
   const directDist = haversineDistance(fromStop.lat, fromStop.lon, toStop.lat, toStop.lon);
 
-  // Direct walk if very close
-  if (directDist <= 300) {
-    plans.push({
-      id: 'walk-direct',
-      legs: [{
-        type: 'walk',
-        from: fromStop,
-        to: toStop,
-        duration: Math.round(directDist / 80), // ~80 m/min walking
-        distance: directDist,
-      }],
-      totalDuration: Math.round(directDist / 80),
-      walkDistance: directDist,
-      transfers: 0,
-    });
+  // 1. Pure walk if close enough (<= 800m)
+  if (fromStop.gtfsId !== toStop.gtfsId && directDist <= PURE_WALK_MAX_M) {
+    plans.push(summarizePlan('walk-direct', [makeWalkLeg(fromStop, toStop, directDist)]));
   }
 
-  // Find direct routes
-  const fromRouteIds = new Set(fromStop.routes.map(r => r.gtfsId));
-  const toRouteIds = new Set(toStop.routes.map(r => r.gtfsId));
-  const commonRoutes = [...fromRouteIds].filter(id => toRouteIds.has(id));
+  const routeMap = new Map<string, Route>(allRoutes.map((r) => [r.gtfsId, r]));
 
-  for (const routeId of commonRoutes) {
-    const route = allRoutes.find(r => r.gtfsId === routeId);
-    if (!route) continue;
+  // Find nearby stops within WALK_CONNECT_MAX_M for boarding and alighting
+  const nearbyStart: Array<{ stop: Stop; walkDist: number }> = [{ stop: fromStop, walkDist: 0 }];
+  const nearbyEnd: Array<{ stop: Stop; walkDist: number }> = [{ stop: toStop, walkDist: 0 }];
 
-    // Find the stop sequence on this route
-    const rideDist = haversineDistance(fromStop.lat, fromStop.lon, toStop.lat, toStop.lon);
-    const rideDuration = Math.round(rideDist / 333); // ~20 km/h average
-
-    plans.push({
-      id: `direct-${routeId}`,
-      legs: [
-        {
-          type: 'walk',
-          from: fromStop,
-          to: fromStop,
-          duration: 0,
-          distance: 0,
-        },
-        {
-          type: 'ride',
-          from: fromStop,
-          to: toStop,
-          route: { gtfsId: route.gtfsId, shortName: route.shortName, longName: route.longName, mode: (route.mode ?? 'bus') as Route['mode'] },
-          duration: rideDuration,
-          distance: rideDist,
-        },
-        {
-          type: 'walk',
-          from: toStop,
-          to: toStop,
-          duration: 0,
-          distance: 0,
-        },
-      ],
-      totalDuration: rideDuration,
-      walkDistance: 0,
-      transfers: 0,
-    });
+  for (const s of allStops) {
+    if (s.gtfsId !== fromStop.gtfsId) {
+      const dStart = haversineDistance(fromStop.lat, fromStop.lon, s.lat, s.lon);
+      if (dStart <= WALK_CONNECT_MAX_M) nearbyStart.push({ stop: s, walkDist: dStart });
+    }
+    if (s.gtfsId !== toStop.gtfsId) {
+      const dEnd = haversineDistance(toStop.lat, toStop.lon, s.lat, s.lon);
+      if (dEnd <= WALK_CONNECT_MAX_M) nearbyEnd.push({ stop: s, walkDist: dEnd });
+    }
   }
 
-  // Sort by total duration
-  plans.sort((a, b) => a.totalDuration - b.totalDuration);
-  
-  return plans.slice(0, 5);
+  nearbyStart.sort((a, b) => a.walkDist - b.walkDist);
+  nearbyEnd.sort((a, b) => a.walkDist - b.walkDist);
+  const startStops = nearbyStart.slice(0, 15);
+  const endStops = nearbyEnd.slice(0, 15);
+
+  // 2. Direct bus trips (with optional short walk <= 500m at start and/or end)
+  const bestDirectByRoute = new Map<string, TripPlan>();
+  for (const b of startStops) {
+    for (const a of endStops) {
+      if (b.stop.gtfsId === a.stop.gtfsId) continue;
+      const endRouteIds = new Set(a.stop.routes.map((r) => r.gtfsId));
+      for (const sr of b.stop.routes) {
+        if (!endRouteIds.has(sr.gtfsId)) continue;
+        const route = routeMap.get(sr.gtfsId) ?? {
+          gtfsId: sr.gtfsId,
+          shortName: sr.shortName,
+          longName: sr.longName,
+          mode: sr.mode,
+        };
+        const legs: TripLeg[] = [];
+        if (b.walkDist > MIN_WALK_LEG_M) legs.push(makeWalkLeg(fromStop, b.stop, b.walkDist));
+        legs.push(makeBusLeg(b.stop, a.stop, route));
+        if (a.walkDist > MIN_WALK_LEG_M) legs.push(makeWalkLeg(a.stop, toStop, a.walkDist));
+
+        const plan = summarizePlan(`direct-${sr.gtfsId}`, legs);
+        const prev = bestDirectByRoute.get(sr.gtfsId);
+        if (!prev || plan.totalMinutes < prev.totalMinutes) {
+          bestDirectByRoute.set(sr.gtfsId, plan);
+        }
+      }
+    }
+  }
+  plans.push(...bestDirectByRoute.values());
+
+  // 3. 1-transfer bus trips (including by-foot transfer connections <= 500m)
+  const stopsByRoute = new Map<string, Stop[]>();
+  for (const s of allStops) {
+    for (const r of s.routes) {
+      let list = stopsByRoute.get(r.gtfsId);
+      if (!list) {
+        list = [];
+        stopsByRoute.set(r.gtfsId, list);
+      }
+      list.push(s);
+    }
+  }
+
+  const startRoutes = new Map<string, { stop: Stop; walkDist: number; route: Route }>();
+  for (const b of startStops) {
+    for (const sr of b.stop.routes) {
+      if (!startRoutes.has(sr.gtfsId)) {
+        const route = routeMap.get(sr.gtfsId) ?? { gtfsId: sr.gtfsId, shortName: sr.shortName, longName: sr.longName, mode: sr.mode };
+        startRoutes.set(sr.gtfsId, { stop: b.stop, walkDist: b.walkDist, route });
+      }
+    }
+  }
+
+  const endRoutes = new Map<string, { stop: Stop; walkDist: number; route: Route }>();
+  for (const a of endStops) {
+    for (const sr of a.stop.routes) {
+      if (!endRoutes.has(sr.gtfsId)) {
+        const route = routeMap.get(sr.gtfsId) ?? { gtfsId: sr.gtfsId, shortName: sr.shortName, longName: sr.longName, mode: sr.mode };
+        endRoutes.set(sr.gtfsId, { stop: a.stop, walkDist: a.walkDist, route });
+      }
+    }
+  }
+
+  const transferPlans: TripPlan[] = [];
+  for (const [r1Id, board] of startRoutes) {
+    if (bestDirectByRoute.has(r1Id)) continue;
+    const stops1 = stopsByRoute.get(r1Id) ?? [];
+    for (const [r2Id, alight] of endRoutes) {
+      if (r1Id === r2Id || bestDirectByRoute.has(r2Id)) continue;
+      const stops2 = stopsByRoute.get(r2Id) ?? [];
+
+      let bestPair: { t1: Stop; t2: Stop; walkDist: number; totalMin: number } | null = null;
+      for (const s1 of stops1) {
+        if (s1.gtfsId === board.stop.gtfsId) continue;
+        for (const s2 of stops2) {
+          if (s2.gtfsId === alight.stop.gtfsId) continue;
+          const tWalk = s1.gtfsId === s2.gtfsId ? 0 : haversineDistance(s1.lat, s1.lon, s2.lat, s2.lon);
+          if (tWalk > WALK_CONNECT_MAX_M) continue;
+          const totalMin =
+            (board.walkDist > MIN_WALK_LEG_M ? Math.max(1, Math.round(board.walkDist / WALK_SPEED_MPM)) : 0) +
+            Math.max(2, Math.round(haversineDistance(board.stop.lat, board.stop.lon, s1.lat, s1.lon) / BUS_SPEED_MPM)) +
+            (tWalk > MIN_WALK_LEG_M ? Math.max(1, Math.round(tWalk / WALK_SPEED_MPM)) : 0) +
+            Math.max(2, Math.round(haversineDistance(s2.lat, s2.lon, alight.stop.lat, alight.stop.lon) / BUS_SPEED_MPM)) +
+            (alight.walkDist > MIN_WALK_LEG_M ? Math.max(1, Math.round(alight.walkDist / WALK_SPEED_MPM)) : 0);
+          if (!bestPair || totalMin < bestPair.totalMin) {
+            bestPair = { t1: s1, t2: s2, walkDist: tWalk, totalMin };
+          }
+        }
+      }
+
+      if (bestPair) {
+        const legs: TripLeg[] = [];
+        if (board.walkDist > MIN_WALK_LEG_M) legs.push(makeWalkLeg(fromStop, board.stop, board.walkDist));
+        legs.push(makeBusLeg(board.stop, bestPair.t1, board.route));
+        if (bestPair.walkDist > MIN_WALK_LEG_M) legs.push(makeWalkLeg(bestPair.t1, bestPair.t2, bestPair.walkDist));
+        legs.push(makeBusLeg(bestPair.t2, alight.stop, alight.route));
+        if (alight.walkDist > MIN_WALK_LEG_M) legs.push(makeWalkLeg(alight.stop, toStop, alight.walkDist));
+        transferPlans.push(summarizePlan(`transfer-${r1Id}-${r2Id}`, legs));
+      }
+    }
+  }
+
+  transferPlans.sort((a, b) => a.totalMinutes - b.totalMinutes || a.walkMeters - b.walkMeters);
+  plans.push(...transferPlans.slice(0, 3));
+
+  plans.sort((a, b) => (a.totalMinutes + a.transfers * 4) - (b.totalMinutes + b.transfers * 4) || a.walkMeters - b.walkMeters);
+  return plans.slice(0, 6);
 }
 
-function TripPlanCard({ 
-  plan, 
-  isSelected, 
-  onSelect, 
-  onPlanTrip 
-}: { 
+function TripPlanCard({
+  plan,
+  isSelected,
+  onSelect,
+  onPlanTrip,
+}: {
   plan: TripPlan;
   isSelected: boolean;
   onSelect: () => void;
   onPlanTrip: () => void;
 }) {
-  const rideLeg = plan.legs.find(l => l.type === 'ride');
-  const route = rideLeg?.route;
+  const busLegs = plan.legs.filter((l) => l.mode === 'bus');
+  const firstRoute = busLegs[0]?.route;
+  const titleText = busLegs.length > 1
+    ? busLegs.map((l) => l.route?.shortName).filter(Boolean).join(' → ')
+    : firstRoute?.longName || 'By foot';
 
   return (
     <motion.div
@@ -432,17 +559,25 @@ function TripPlanCard({
       animate={{ opacity: 1, y: 0 }}
       onClick={onSelect}
       className={`w-full rounded-2xl border p-3.5 cursor-pointer transition-all backdrop-blur-md shadow-glass ${
-        isSelected 
+        isSelected
           ? 'ring-2 ring-emerald-500/70 bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300/70 dark:border-emerald-700/60'
           : 'bg-white/70 dark:bg-gray-800/65 border-white/60 dark:border-gray-700/50 hover:bg-white/90 dark:hover:bg-gray-800/85'
       }`}
     >
       <div className="flex items-start gap-3">
-        {/* Route badge */}
-        {route && (
-          <div className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 text-white font-bold text-sm shadow-xs"
-            style={{ backgroundColor: TRANSPORT_COLORS[route.mode as keyof typeof TRANSPORT_COLORS] ?? TRANSPORT_COLORS.bus }}>
-            {route.shortName}
+        {/* Route or Walk badge */}
+        {firstRoute ? (
+          <div
+            className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 text-white font-bold text-sm shadow-xs"
+            style={{ backgroundColor: TRANSPORT_COLORS[firstRoute.mode as keyof typeof TRANSPORT_COLORS] ?? TRANSPORT_COLORS.bus }}
+          >
+            {firstRoute.shortName}
+          </div>
+        ) : (
+          <div className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 4a2 2 0 11-4 0 2 2 0 014 0zM9 20l2-5m0 0l2-4m-2 4l-3-2m3 2l3 5m-3-9l3-2" />
+            </svg>
           </div>
         )}
 
@@ -450,49 +585,52 @@ function TripPlanCard({
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between gap-2">
             <span className="font-semibold text-gray-900 dark:text-white truncate">
-              {route?.longName || 'Walking'}
+              {titleText}
             </span>
             <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded-lg tabular-nums shrink-0">
-              {plan.totalDuration} min
+              {plan.totalMinutes} min
             </span>
           </div>
-          
+
           <div className="mt-1 flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
             {plan.transfers > 0 && (
               <span className="flex items-center gap-1">
-                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-                </svg>
                 {plan.transfers} transfer{plan.transfers > 1 ? 's' : ''}
               </span>
             )}
-            {plan.walkDistance > 0 && (
+            {plan.walkMeters > 0 && (
               <span className="flex items-center gap-1">
-                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122" />
-                </svg>
-                {plan.walkDistance < 1000 ? `${Math.round(plan.walkDistance)}m` : `${(plan.walkDistance/1000).toFixed(1)}km`}
+                {plan.transfers > 0 && <span>·</span>}
+                Walk {formatWalkDist(plan.walkMeters)}
               </span>
             )}
           </div>
 
           {/* Legs */}
-          <div className="mt-2 space-y-1">
+          <div className="mt-2 space-y-1.5">
             {plan.legs.map((leg, i) => (
-              <div key={i} className="flex items-center gap-2 text-[11px] text-gray-500 dark:text-gray-400">
-                {leg.type === 'walk' ? (
+              <div key={i} className="flex items-center gap-2 text-[11px] text-gray-600 dark:text-gray-300">
+                {leg.mode === 'walk' ? (
                   <>
-                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122" /></svg>
-                    <span>Walk {leg.distance < 1000 ? `${Math.round(leg.distance)}m` : `${(leg.distance/1000).toFixed(1)}km`}</span>
-                    <span>({leg.duration} min)</span>
+                    <span className="w-5 h-5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 4a2 2 0 11-4 0 2 2 0 014 0zM9 20l2-5m0 0l2-4m-2 4l-3-2m3 2l3 5m-3-9l3-2" />
+                      </svg>
+                    </span>
+                    <span className="truncate">
+                      By foot · {formatWalkDist(leg.distanceMeters)} (~{leg.durationMinutes} min) · {leg.fromStop.name} → {leg.toStop.name}
+                    </span>
                   </>
                 ) : (
                   <>
-                    <div className="w-5 h-5 rounded flex items-center justify-center text-white text-[10px] font-bold shrink-0" style={{ backgroundColor: TRANSPORT_COLORS[leg.route?.mode as keyof typeof TRANSPORT_COLORS] ?? TRANSPORT_COLORS.bus }}>
+                    <div
+                      className="w-5 h-5 rounded-md flex items-center justify-center text-white text-[10px] font-bold shrink-0"
+                      style={{ backgroundColor: TRANSPORT_COLORS[leg.route?.mode as keyof typeof TRANSPORT_COLORS] ?? TRANSPORT_COLORS.bus }}
+                    >
                       {leg.route?.shortName}
                     </div>
-                    <span className="truncate">{leg.route?.longName}</span>
-                    <span>({leg.duration} min)</span>
+                    <span className="truncate">{leg.fromStop.name} → {leg.toStop.name}</span>
+                    <span className="shrink-0 text-gray-400">({leg.durationMinutes} min)</span>
                   </>
                 )}
               </div>

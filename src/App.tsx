@@ -1674,8 +1674,9 @@ const App = () => {
         {showTripPlanner && (
           <TripPlanner
             onClose={() => setShowTripPlanner(false)}
-            onPlanTrip={(fromStop, _toStop, route) => {
-              if (route) handleActivateRoute(route);
+            onPlanTrip={(fromStop, _toStop, route, plan) => {
+              const firstBusRoute = route ?? plan?.legs.find((leg) => leg.mode === 'bus' && leg.route)?.route;
+              if (firstBusRoute) handleActivateRoute(firstBusRoute);
               useLocationStore.getState().flyToLocation(fromStop.lat, fromStop.lon, 15);
               setShowTripPlanner(false);
             }}

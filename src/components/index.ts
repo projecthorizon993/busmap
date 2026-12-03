@@ -8,6 +8,7 @@ export { NearbyDepartures } from './sheets/NearbyDepartures';
 export { StopDetails } from './sheets/StopDetails';
 export { BottomSheet } from './sheets/BottomSheet';
 export { TripPlanner } from './sheets/TripPlanner';
+export type { TripPlan, TripLeg } from './sheets/TripPlanner';
 export { StatusBar } from './ui/StatusBar';
 export { FloatingActionButton } from './ui/FloatingActionButton';
 export { SettingsPanel } from './ui/SettingsPanel';
